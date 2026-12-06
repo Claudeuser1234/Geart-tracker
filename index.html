@@ -130,8 +130,10 @@
   .selbar .n{flex:1;font-weight:600}
   .x{border:0;background:none;color:var(--muted);line-height:0;cursor:pointer;padding:6px;border-radius:8px;flex:none;opacity:.7}
   .x:hover{opacity:1}
+  .x.ed:hover{color:var(--accent)}
   #askOk.danger{background:var(--danger);border-color:var(--danger);color:#fff}
-  .x:hover{color:var(--danger);background:var(--soft)}
+  .x:not(.ed):hover{color:var(--danger);background:var(--soft)}
+  .x.ed:hover{background:var(--soft)}
   .pick{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;margin-bottom:8px}
   .pick span{color:var(--muted);font-size:13px}
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;background:var(--text);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:20;transition:.2s;display:flex;gap:12px;align-items:center;max-width:90vw}
@@ -151,7 +153,7 @@
   #bmCopy.done{border-color:var(--accent);color:var(--accent);font-weight:600}
   .catsel{width:auto;max-width:150px;flex:none;font-size:12px;padding:4px 6px;border-radius:7px;color:var(--muted);background:var(--card);cursor:pointer}
   .catsel.unset{color:var(--warn);border-color:var(--warn)}
-  @media(max-width:560px){ .catsel{max-width:96px} .item{gap:8px} .w{min-width:52px} .name{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word} }
+  @media(max-width:560px){ .x{padding:5px 3px} .catsel{max-width:90px} .item{gap:6px} .w{min-width:52px} .name{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word} }
   .foot{margin-top:28px;display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
 </style>
 </head>
@@ -248,7 +250,7 @@
       <div><label>Gewicht (g)</label><input id="fWeight" inputmode="decimal" placeholder="z. B. 850"></div>
       <div><label>Kategorie</label><select id="fCat"></select></div>
       <div><label>Preis</label><input id="fPrice" inputmode="decimal"></div>
-      <div><label>Währung</label><select id="fCur"><option>CHF</option><option>EUR</option><option>USD</option><option>GBP</option></select></div>
+      <div><label>Währung</label><select id="fCur"><option>CHF</option><option>EUR</option><option>USD</option><option>GBP</option><option>AUD</option><option>CAD</option><option>NZD</option><option>SEK</option><option>NOK</option><option>DKK</option><option>JPY</option><option>PLN</option><option>CZK</option></select></div>
       <div><label>Anzahl</label><input id="fQty" type="number" min="1" step="1" inputmode="numeric" value="1"></div>
       <div></div>
       <div class="full"><label>Link</label><input id="fUrl" placeholder="https://…"></div>
@@ -302,7 +304,9 @@ function load(){
   s.settings ||= {theme:'auto', chart:true};
   s.settings.currency ||= 'CHF';
   // EUR-based exchange rates (fallback values, refreshed online)
-  s.rates ||= {date:'2026-11-13', fetched:0, r:{EUR:1, CHF:0.9266, USD:1.1052, GBP:0.83559}};
+  const FALLBACK = {EUR:1, CHF:0.9266, USD:1.1052, GBP:0.83559, AUD:1.70, CAD:1.55, NZD:1.93, SEK:11.0, NOK:11.7, DKK:7.46, JPY:170, PLN:4.25, CZK:24.4};
+  s.rates ||= {date:'2026-11-13', fetched:0, r:FALLBACK};
+  if(!s.rates.r.AUD){ s.rates.r = {...FALLBACK, ...s.rates.r}; s.rates.fetched = 0; }
   // migrate old list entries (1 -> {})
   s.lists.forEach(l => { for(const k in l.entries) if(typeof l.entries[k] !== 'object') l.entries[k] = {}; });
   return s;
@@ -334,8 +338,8 @@ async function updateRates(force){
   const age = Date.now() - (state.rates.fetched || 0);
   if(!force && age < 12*3600*1000) return;
   const sources = [
-    async()=>{ const d = await (await fetch('https://api.frankfurter.dev/v1/latest?base=EUR&symbols=CHF,USD,GBP')).json(); return {date:d.date, r:{EUR:1, ...d.rates}}; },
-    async()=>{ const d = await (await fetch('https://open.er-api.com/v6/latest/EUR')).json(); return {date:(d.time_last_update_utc||'').slice(5,16), r:{EUR:1, CHF:d.rates.CHF, USD:d.rates.USD, GBP:d.rates.GBP}}; },
+    async()=>{ const d = await (await fetch('https://api.frankfurter.dev/v1/latest?base=EUR&symbols=CHF,USD,GBP,AUD,CAD,NZD,SEK,NOK,DKK,JPY,PLN,CZK')).json(); return {date:d.date, r:{EUR:1, ...d.rates}}; },
+    async()=>{ const d = await (await fetch('https://open.er-api.com/v6/latest/EUR')).json(); return {date:(d.time_last_update_utc||'').slice(5,16), r:{EUR:1, ...Object.fromEntries(['CHF', 'USD', 'GBP', 'AUD', 'CAD', 'NZD', 'SEK', 'NOK', 'DKK', 'JPY', 'PLN', 'CZK'].map(c=>[c, d.rates[c]]))}}; },
   ];
   for(const src of sources){
     try{ const x = await src(); if(x.r.CHF){ state.rates = {...x, fetched:Date.now()}; save(); render(); return; } }catch(e){}
@@ -380,7 +384,7 @@ function makeParser(){
   }
   const W_RE = /(\d+(?:[.,]\d+)?)\s*(kilogramm|kilograms?|kilo|kg|gramm|grams?|gr|g|ounces?|oz|pounds?|lbs?)(?![a-zäöü])/i;
   const W_LABEL = /(gesamtgewicht|eigengewicht|artikelgewicht|produktgewicht|nettogewicht|minimalgewicht|mindestgewicht|gewicht|item weight|weight|poids|peso)(?![a-zäöüß])/i;
-  const W_BAD = /(max|belast|trag|kapazit|capacity|load|benutzer|user|versand|shipping|paket|package|verpack|körper|nutz|zulad|inhalt|beladen|gepackt)/i;
+  const W_BAD = /(max|belast|trag|kapazit|capacity|load|benutzer|user|versand|shipping|paket|package|verpack|körper|nutz|zulad|inhalt|beladen|gepackt|fill|füll|down|daune|insulation|isolation)/i;
 
   function weightFromText(text){
     const lines = text.split(/\n+/).map(l=>l.trim()).filter(Boolean);
@@ -433,6 +437,40 @@ function makeParser(){
     }
     return best ? best.g : null;
   }
+  // Tables with one column per variant (e.g. "Total Weight | 634g | 687g | 767g" under "Waratah -6°C" with Short/Regular/Long).
+  // Picks the column (and table section) that matches the selected variant's options.
+  function weightFromMatrix(root, options){
+    if(!root || !options || !options.length) return null;
+    const norm = t => String(t||'').toLowerCase().replace(/[−–]/g,'-').replace(/[’`´]/g,"'");
+    const temps = options.map(o => (norm(o).match(/(-?\d+(?:[.,]\d+)?)\s*°/)||[])[1]).filter(Boolean);
+    const words = options.flatMap(o => (norm(o).replace(/-?\d+(?:[.,]\d+)?\s*°\s*[cf]?/g,' ').match(/[a-zäöü]+/g) || []));
+    const wordHit = h => { const hw = norm(h).match(/[a-zäöü]+/g) || []; return words.some(w => hw.some(x => (w.length >= 3 && x.length >= 3 && (x.startsWith(w) || w.startsWith(x))) || (w.length < 3 && x === w))); };
+    const heights = options.flatMap(o => norm(o).match(/\d+'(?:\d+"?)?|\d{3}\s*cm/g) || []).map(x=>x.replace(/\s/g,''));
+    const colHit = h => wordHit(h) || heights.some(x => norm(h).replace(/\s/g,'').includes(x) && !(x.endsWith("'") && new RegExp(x.replace(/'/,"'\\d")).test(norm(h))));
+    const tempHit = t => temps.some(x => new RegExp('(^|[^\\d])' + x.replace('-', '-?\\s*').replace('.', '[.,]') + '\\s*°').test(norm(t)) && (x.startsWith('-') ? /-\s*\d/.test(norm(t)) : true));
+    const context = tb => { let t = ''; let el = tb; for(let i=0; i<4 && el; i++){ el = el.previousElementSibling; if(el) t = el.textContent + ' ' + t; } const cap = tb.querySelector('caption'); return (cap ? cap.textContent : '') + ' ' + t.slice(-160); };
+    let best = null;
+    root.querySelectorAll('table').forEach(tb=>{
+      const rows = [...tb.querySelectorAll('tr')].map(tr => [...tr.querySelectorAll('th,td')].map(c => c.textContent.replace(/\s+/g,' ').trim()));
+      if(rows.length < 2) return;
+      const head = rows[0];
+      const ctxHit = temps.length ? tempHit(context(tb) + ' ' + head.join(' ')) : false;
+      for(const r of rows.slice(1)){
+        if(!okLabel(r[0])) continue;
+        // which column belongs to the variant?
+        let col = -1;
+        for(let j = 1; j < r.length; j++) if(head[j] !== undefined && colHit(head[j])) { col = j; break; }
+        if(col < 0 && r.length === 2) col = 1;
+        if(col < 0) continue;
+        const g = sane(specValue(r[0], r[col])); if(!g) continue;
+        const score = (ctxHit ? 2 : 0) + (/total|gesamt|quilt|bag|schlafsack|item|artikel|produkt/i.test(r[0]) ? 1 : 0);
+        if(!best || score > best.score) best = {g, score};
+      }
+    });
+    if(!best) return null;
+    if(temps.length && best.score < 2) return null;   // several temperature tables but none matched: don't guess
+    return best.g;
+  }
   // shops that ship their spec list as JSON inside the page (e.g. Decathlon: {"name":"Gewicht (in g)","values":[{"name":"135"}]})
   function weightFromJson(html){
     if(!html) return null;
@@ -446,22 +484,30 @@ function makeParser(){
     return null;
   }
   function normCur(c){
-    c = String(c||'').toUpperCase();
+    c = String(c||'').toUpperCase().trim();
+    for(const k of ['AUD','CAD','NZD','SEK','NOK','DKK','JPY','PLN','CZK']) if(c.includes(k)) return k;
+    if(/A\$|AU\$/.test(c)) return 'AUD';
+    if(/C\$|CA\$/.test(c)) return 'CAD';
+    if(/NZ\$/.test(c)) return 'NZD';
+    if(/¥/.test(c)) return 'JPY';
+    if(/ZŁ/.test(c)) return 'PLN';
+    if(/KČ/.test(c)) return 'CZK';
     if(/CHF|FR|SFR/.test(c)) return 'CHF';
     if(/€|EUR/.test(c)) return 'EUR';
     if(/£|GBP/.test(c)) return 'GBP';
     if(/\$|USD/.test(c)) return 'USD';
     return null;
   }
+  const CUR = "(AU\\$|A\\$|CA\\$|C\\$|NZ\\$|AUD|CAD|NZD|SEK|NOK|DKK|JPY|PLN|CZK|USD|CHF|SFr\\.?|Fr\\.|EUR|€|£|¥|\\$)";
   const AMT = "(\\d{1,5}(?:['’.,]\\d{3})*(?:[.,]\\d{1,2})?)";
   function priceFromText(text){
     // 1) labelled price ("Aktueller Preis 18.90", "Preis: CHF 24.90")
-    let m = text.match(new RegExp("(?:aktueller preis|unser preis|verkaufspreis|preis|price|prix)\\s*:?\\s*(CHF|Fr\\.|€|EUR|\\$|£)?\\s*" + AMT, 'i'));
+    let m = text.match(new RegExp("(?:aktueller preis|unser preis|verkaufspreis|preis|price|prix)\\s*:?\\s*" + CUR + "?\\s*" + AMT, 'i'));
     if(m && num(m[2])) return {price:num(m[2]), currency:normCur(m[1])};
     // 2) amount with currency
-    m = text.match(new RegExp("(CHF|Fr\\.|SFr\\.?|€|EUR|\\$|USD|£)\\s?" + AMT, 'i'));
+    m = text.match(new RegExp(CUR + "\\s?" + AMT, 'i'));
     if(m) return {price:num(m[2]), currency:normCur(m[1])};
-    m = text.match(new RegExp(AMT + "\\s?(CHF|€|EUR|Fr\\.)", 'i'));
+    m = text.match(new RegExp(AMT + "\\s?(CHF|€|EUR|Fr\\.|AUD|CAD|NZD|SEK|NOK|DKK|PLN|CZK|kr|zł|Kč)", 'i'));
     if(m) return {price:num(m[1]), currency:normCur(m[2])};
     return null;
   }
@@ -470,6 +516,15 @@ function makeParser(){
       if(/\.ch$/.test(h)) return 'CHF';
       if(/\.(de|at|fr|it|nl|es|be|fi|ie|pt|eu)$/.test(h)) return 'EUR';
       if(/\.co\.uk$/.test(h)) return 'GBP';
+      if(/\.(com\.)?au$/.test(h)) return 'AUD';
+      if(/\.ca$/.test(h)) return 'CAD';
+      if(/\.(co\.)?nz$/.test(h)) return 'NZD';
+      if(/\.se$/.test(h)) return 'SEK';
+      if(/\.no$/.test(h)) return 'NOK';
+      if(/\.dk$/.test(h)) return 'DKK';
+      if(/\.(co\.)?jp$/.test(h)) return 'JPY';
+      if(/\.pl$/.test(h)) return 'PLN';
+      if(/\.cz$/.test(h)) return 'CZK';
       if(/\.com$/.test(h)) return 'USD';
     }catch(e){}
     return null;
@@ -590,7 +645,7 @@ function makeParser(){
       if(!out.weight) out.weight = weightFromText(text);
       if(out.price == null){ const p = priceFromText(text); if(p){ out.price = p.price; out.currency ||= p.currency; } }
     }
-    out.currency ||= curFromHost(pageUrl);
+    { const hc = curFromHost(pageUrl); if(!out.currency || (out.currency === 'USD' && /AUD|CAD|NZD/.test(hc||''))) out.currency = hc || out.currency; }
     if(out.image) out.image = fixImg(absUrl(out.image.trim(), pageUrl));
     if(out.name) out.name = cleanName(out.name, pageUrl);
     return out;
@@ -607,7 +662,7 @@ function makeParser(){
     const body = md.replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/\|/g,'\n');
     out.weight = weightFromText(body);
     const p = priceFromText(body); if(p){ out.price = p.price; out.currency = p.currency; }
-    out.currency ||= curFromHost(pageUrl);
+    { const hc = curFromHost(pageUrl); if(!out.currency || (out.currency === 'USD' && /AUD|CAD|NZD/.test(hc||''))) out.currency = hc || out.currency; }
     return out;
   }
 
@@ -666,7 +721,16 @@ function makeParser(){
     out.name = (prod.title || out.name || '') + (vt ? ' – ' + vt : '');
     if(v.price != null) out.price = Math.round(v.price) / 100;
     if(currency) out.currency = currency;
-    if(v.weight > 0 && (multi || !out.weight)) out.weight = v.weight;   // grams
+    // 1) description table with a column for this variant  2) single spec weight  3) Shopify's own variant weight
+    let wDesc = null;
+    try{
+      const d = new DOMParser().parseFromString(prod.description || '', 'text/html');
+      const opts = v.options || [v.option1, v.option2, v.option3].filter(Boolean);
+      wDesc = weightFromMatrix(d, opts);
+      if(!wDesc && !multi) wDesc = weightFromSpecs(d);
+    }catch(e){}
+    if(wDesc) out.weight = wDesc;
+    else if(v.weight > 0 && (multi || !out.weight)) out.weight = v.weight;   // grams (often the shipping weight)
     let img = (v.featured_image && v.featured_image.src) || prod.featured_image || (prod.images && prod.images[0]);
     if(img){ if(img.startsWith('//')) img = 'https:' + img; out.image = img; }
     try{ const u = new URL(pageUrl); u.search = ''; u.hash = ''; out.url = u.href + (multi ? '?variant=' + v.id : ''); }catch(e){}
@@ -682,7 +746,7 @@ function makeParser(){
     }catch(e){ return out; }
   }
 
-  return {num, toGrams, weightFromText, weightFromSpecs, weightFromJson, priceFromText, parseHTML, parseMarkdown, parseLive, cleanUrl, cleanName, shopifyJsUrl, applyShopify, enrichShopify};
+  return {num, toGrams, weightFromText, weightFromSpecs, weightFromJson, weightFromMatrix, priceFromText, parseHTML, parseMarkdown, parseLive, cleanUrl, cleanName, shopifyJsUrl, applyShopify, enrichShopify};
 }
 const P = makeParser();
 
@@ -934,12 +998,13 @@ function itemRow(it, opts={}){
     bits.push(`<button class="tag ${opts.entry.worn?'on':''}" data-flag="worn" data-id="${it.id}">getragen</button>`);
     bits.push(`<button class="tag ${opts.entry.cons?'on':''}" data-flag="cons" data-id="${it.id}">Verbrauch</button>`);
   }
-  return `<div class="item ${opts.sel?'sel':''}" data-id="${it.id}" style="cursor:pointer">
+  return `<div class="item ${opts.sel?'sel':''}" data-id="${it.id}" ${opts.select?'style="cursor:pointer"':''}>
     ${opts.select ? `<input type="checkbox" class="chk" data-sel="${it.id}" ${opts.sel?'checked':''}>` : ''}
     ${img}
     <div class="info"><div class="name">${name}</div><div class="meta">${bits.join('') || '&nbsp;'}</div></div>
     ${opts.catSel ? `<select class="catsel ${it.category?'':'unset'}" data-catsel="${it.id}" title="Kategorie" aria-label="Kategorie">${catOptions(it.category)}</select>` : ''}
     <div class="w">${it.weight ? fmtW(it.weight*q) : '–'}</div>
+    ${opts.edit ? `<button class="x ed" data-edit="${it.id}" title="Bearbeiten" aria-label="Bearbeiten"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>` : ''}
     ${opts.remove ? `<button class="x" data-remove="${it.id}" title="Aus dieser Packliste entfernen"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>` : ''}
     ${opts.del ? `<button class="x" data-del="${it.id}" title="Gear löschen"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>` : ''}
   </div>`;
@@ -974,7 +1039,7 @@ function renderGear(){
   if(!items.length){ $('#gearList').innerHTML = `<div class="empty-state">Noch kein Gear. Füge oben Produkt-Links ein.</div>`; return; }
   $('#gearList').innerHTML = groups.map(([c, arr]) => {
     const allSel = arr.every(i=>selected.has(i.id));
-    return `<div class="cat">${catHead(c, sumW(arr), selectMode ? (allSel ? 'keine' : 'alle') : '')}<div class="list">${arr.map(i=>itemRow(i, selectMode ? {select:true, sel:selected.has(i.id)} : {del:true, catSel:true})).join('')}</div></div>`;
+    return `<div class="cat">${catHead(c, sumW(arr), selectMode ? (allSel ? 'keine' : 'alle') : '')}<div class="list">${arr.map(i=>itemRow(i, selectMode ? {select:true, sel:selected.has(i.id)} : {edit:true, del:true, catSel:true})).join('')}</div></div>`;
   }).join('');
   renderSelBar();
 }
@@ -1011,7 +1076,7 @@ function renderLists(){
     return;
   }
   $('#listItems').innerHTML = groupByCat(packed).map(([c, arr]) =>
-    `<div class="cat">${catHead(c, sumW(arr))}<div class="list">${arr.map(i=>itemRow(i,{entry:l.entries[i.id], remove:true})).join('')}</div></div>`
+    `<div class="cat">${catHead(c, sumW(arr))}<div class="list">${arr.map(i=>itemRow(i,{entry:l.entries[i.id], edit:true, remove:true})).join('')}</div></div>`
   ).join('');
 }
 function render(){ renderGear(); renderLists(); }
@@ -1199,11 +1264,10 @@ document.addEventListener('click', e=>{
   if(sc){ const arr = state.items.filter(i=>catOf(i)===sc.dataset.selcat); const all = arr.every(i=>selected.has(i.id)); arr.forEach(i=> all ? selected.delete(i.id) : selected.add(i.id)); renderGear(); return; }
   const qo = e.target.closest('[data-open]');
   if(qo){ const it = state.items.find(i=>i.id===qo.dataset.open); if(it) openEdit(it, false); return; }
+  const ed = e.target.closest('[data-edit]');
+  if(ed){ const it = state.items.find(i=>i.id===ed.dataset.edit); if(it) openEdit(it, false); return; }
   const row = e.target.closest('.item');
-  if(row){
-    if(selectMode && row.closest('#gearList')){ const id = row.dataset.id; selected.has(id) ? selected.delete(id) : selected.add(id); renderGear(); return; }
-    const it = state.items.find(i=>i.id===row.dataset.id); if(it) openEdit(it, false);
-  }
+  if(row && selectMode && row.closest('#gearList')){ const id = row.dataset.id; selected.has(id) ? selected.delete(id) : selected.add(id); renderGear(); return; }
 });
 function showView(v){
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on', x.dataset.view===v));
