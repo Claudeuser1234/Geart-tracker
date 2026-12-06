@@ -373,8 +373,8 @@ function makeParser(){
     return f ? Math.round(n*f*10)/10 : null;
   }
   const W_RE = /(\d+(?:[.,]\d+)?)\s*(kilogramm|kilograms?|kilo|kg|gramm|grams?|gr|g|ounces?|oz|pounds?|lbs?)(?![a-zäöü])/i;
-  const W_LABEL = /(gesamtgewicht|eigengewicht|artikelgewicht|produktgewicht|nettogewicht|minimalgewicht|mindestgewicht|gewicht|item weight|weight|poids|peso)/i;
-  const W_BAD = /(max|belast|trag|kapazit|capacity|load|benutzer|user|versand|shipping|paket|package|verpack|körper|nutz|zulad)/i;
+  const W_LABEL = /(gesamtgewicht|eigengewicht|artikelgewicht|produktgewicht|nettogewicht|minimalgewicht|mindestgewicht|gewicht|item weight|weight|poids|peso)(?![a-zäöüß])/i;
+  const W_BAD = /(max|belast|trag|kapazit|capacity|load|benutzer|user|versand|shipping|paket|package|verpack|körper|nutz|zulad|inhalt|beladen|gepackt)/i;
 
   function weightFromText(text){
     const lines = text.split(/\n+/).map(l=>l.trim()).filter(Boolean);
@@ -393,6 +393,51 @@ function makeParser(){
     if(!cands.length) return null;
     cands.sort((a,b)=>b.pri-a.pri);
     return cands[0].g;
+  }
+  // value of a spec row -> grams; the unit may sit in the label ("Gewicht (in g)" | "135")
+  function specValue(label, value){
+    const v = String(value||'').replace(/[\u00a0\u200e\u200f]/g,' ').trim();
+    const m = v.match(W_RE);
+    if(m) return toGrams(m[1], m[2]);
+    const n = v.match(/^(\d+(?:[.,]\d+)?)\b/);
+    if(!n) return null;
+    if(/\(\s*(in\s*)?kg\s*\)|\bkg\b|kilogramm/i.test(label)) return toGrams(n[1], 'kg');
+    if(/\(\s*(in\s*)?g(ramm)?\s*\)|\bgramm\b|\bg\b/i.test(label)) return toGrams(n[1], 'g');
+    return null;
+  }
+  const okLabel = l => { const t = String(l||'').trim(); return t.length < 60 && W_LABEL.test(t) && !W_BAD.test(t); };
+  const sane = g => g && g > 0 && g < 30000 ? g : null;
+  function weightFromSpecs(doc){
+    const rows = [];
+    doc.querySelectorAll('dt').forEach(dt=>{ let dd = dt.nextElementSibling; while(dd && dd.tagName !== 'DD' && dd.tagName !== 'DT') dd = dd.nextElementSibling; if(dd && dd.tagName === 'DD') rows.push([dt.textContent, dd.textContent]); });
+    doc.querySelectorAll('tr').forEach(tr=>{ const c = tr.querySelectorAll('th,td'); if(c.length >= 2) rows.push([c[0].textContent, c[1].textContent]); });
+    doc.querySelectorAll('li,p,div,span').forEach(el=>{
+      if(el.children.length > 3) return;
+      const t = (el.textContent||'').replace(/\s+/g,' ').trim();
+      if(t.length > 70) return;
+      const m = t.match(/^([^:]{2,40}):\s*(.+)$/); if(m) rows.push([m[1], m[2]]);
+    });
+    let best = null;
+    for(const [l, v] of rows){
+      if(!okLabel(l)) continue;
+      const g = sane(specValue(l, v)); if(!g) continue;
+      const pri = /gesamt|artikel|produkt|netto|item|minimal|mindest|eigen/i.test(l) ? 1 : 0;
+      if(!best || pri > best.pri) best = {g, pri};
+      if(pri) break;
+    }
+    return best ? best.g : null;
+  }
+  // shops that ship their spec list as JSON inside the page (e.g. Decathlon: {"name":"Gewicht (in g)","values":[{"name":"135"}]})
+  function weightFromJson(html){
+    if(!html) return null;
+    const t = String(html).replace(/\\+"/g,'"');
+    const re = /"(?:name|label|key)"\s*:\s*"([^"]{0,40})"\s*,\s*"(?:values?|text)"\s*:\s*(?:\[\s*\{[^{}]*?"(?:name|value|label)"\s*:\s*)?"([^"]{1,20})"/gi;
+    let m;
+    while((m = re.exec(t))){
+      if(!okLabel(m[1])) continue;
+      const g = sane(specValue(m[1], m[2])); if(g) return g;
+    }
+    return null;
   }
   function normCur(c){
     c = String(c||'').toUpperCase();
@@ -518,16 +563,23 @@ function makeParser(){
       out.price = num(meta('product:price:amount','og:price:amount','price') || doc.querySelector('[itemprop="price"]')?.getAttribute('content') || doc.querySelector('[itemprop="price"]')?.textContent);
       out.currency ||= normCur(meta('product:price:currency','og:price:currency','priceCurrency') || doc.querySelector('[itemprop="priceCurrency"]')?.getAttribute('content'));
     }
+    if(!out.weight) out.weight = weightFromSpecs(doc);
+    if(!out.weight) out.weight = weightFromJson(liveDoc ? liveDoc.documentElement.innerHTML : html);
     // full text incl. collapsed/hidden sections (spec tables are often folded away)
+    // text of the page without menus, reviews and product carousels (they mention other weights)
+    const NOISE = 'nav,header,footer,aside,[role="navigation"],[class*="review" i],[id*="review" i],[class*="rating" i],[class*="bewertung" i],[class*="recommend" i],[class*="similar" i],[class*="carousel" i],[class*="crosssell" i],[class*="upsell" i],[class*="related" i],[class*="comment" i]';
+    const NOISE_HEAD = /bewertung|rezension|review|kundenmeinung|ähnlich|similar|empfehl|das könnte|kunden kauften|auch gekauft|zubehör passend|related|you may also/i;
     const fullText = root => {
       const c = root.cloneNode(true);
       c.querySelectorAll('script,style,noscript,svg,template,iframe').forEach(e=>e.remove());
+      try{ c.querySelectorAll(NOISE).forEach(e=>e.remove()); }catch(e){}
+      c.querySelectorAll('section,div,ul').forEach(sec=>{ const h = sec.querySelector('h2,h3,h4'); if(h && sec.firstElementChild === h && NOISE_HEAD.test(h.textContent)) sec.remove(); });
       c.querySelectorAll('br,p,div,li,tr,td,th,dt,dd,h1,h2,h3,h4,h5,span,section,summary').forEach(e=>e.insertAdjacentText('afterend','\n'));
       return c.textContent || '';
     };
     const clean = t => String(t||'').replace(/[ \t ‎‏]+/g,' ');
     // live page: visible text first, then everything; fetched HTML: everything
-    const texts = liveDoc ? [clean(liveDoc.body?.innerText), clean(doc.body ? fullText(doc.body) : '')] : [clean(doc.body ? fullText(doc.body) : '')];
+    const texts = [clean(doc.body ? fullText(doc.body) : '')];
     for(const text of texts){
       if(!out.weight) out.weight = weightFromText(text);
       if(out.price == null){ const p = priceFromText(text); if(p){ out.price = p.price; out.currency ||= p.currency; } }
@@ -624,7 +676,7 @@ function makeParser(){
     }catch(e){ return out; }
   }
 
-  return {num, toGrams, weightFromText, priceFromText, parseHTML, parseMarkdown, parseLive, cleanUrl, cleanName, shopifyJsUrl, applyShopify, enrichShopify};
+  return {num, toGrams, weightFromText, weightFromSpecs, weightFromJson, priceFromText, parseHTML, parseMarkdown, parseLive, cleanUrl, cleanName, shopifyJsUrl, applyShopify, enrichShopify};
 }
 const P = makeParser();
 
