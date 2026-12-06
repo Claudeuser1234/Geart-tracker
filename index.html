@@ -729,8 +729,8 @@ function makeParser(){
       wDesc = weightFromMatrix(d, opts);
       if(!wDesc && !multi) wDesc = weightFromSpecs(d);
     }catch(e){}
-    if(wDesc) out.weight = wDesc;
-    else if(v.weight > 0 && (multi || !out.weight)) out.weight = v.weight;   // grams (often the shipping weight)
+    if(wDesc){ out.weight = wDesc; out.weightSrc = ''; }
+    else if(v.weight > 0 && (multi || !out.weight)){ out.weight = v.weight; out.weightSrc = 'shop'; }   // grams (often the shipping weight)
     let img = (v.featured_image && v.featured_image.src) || prod.featured_image || (prod.images && prod.images[0]);
     if(img){ if(img.startsWith('//')) img = 'https:' + img; out.image = img; }
     try{ const u = new URL(pageUrl); u.search = ''; u.hash = ''; out.url = u.href + (multi ? '?variant=' + v.id : ''); }catch(e){}
@@ -891,11 +891,11 @@ function addFromCodes(list){
       if(it){ merge(it, {name:r.name, weight:r.weight, price:r.price, currency:r.currency, image:r.image}); it.missing = missingOf(it,false); queue.push({id:uid(), url:r.url, status:'ok', label:'Aktualisiert: '+it.name, itemId:it.id}); }
       return;
     }
-    const item = {id:uid(), url:r.url||'', name:r.name||'Unbenannt', weight:r.weight??null, price:r.price??null, currency:r.currency||'CHF', image:r.image||''};
+    const item = {id:uid(), url:r.url||'', name:r.name||'Unbenannt', weight:r.weight??null, weightSrc:r.weightSrc||'', price:r.price??null, currency:r.currency||'CHF', image:r.image||''};
     item.category = guessCat(item.name);
     item.missing = missingOf(item, false);
     state.items.push(item);
-    queue.push({id:uid(), url:item.url, status:item.missing.length?'warn':'ok', itemId:item.id, label: item.name + (item.missing.length ? ' – fehlt: ' + item.missing.join(', ') : '')});
+    queue.push({id:uid(), url:item.url, status:item.missing.length?'warn':'ok', itemId:item.id, label: item.name + (item.missing.length ? ' – prüfen: ' + item.missing.join(', ') : '')});
   });
   save(); render(); renderQueue();
 }
@@ -919,16 +919,16 @@ async function runJob(job){
     job.label = shopName(job.url) + ' blockiert den Abruf – Seite öffnen und Gear-Knopf drücken';
     return;
   }
-  const item = {id:uid(), url:r.url || job.url, name:r.name||'', weight:r.weight, price:r.price, currency:r.currency||'CHF', image:r.image||''};
+  const item = {id:uid(), url:r.url || job.url, name:r.name||'', weight:r.weight, weightSrc:r.weightSrc||'', price:r.price, currency:r.currency||'CHF', image:r.image||''};
   item.category = guessCat(item.name);
   item.missing = missingOf(item, false);
   state.items.push(item); save(); render();
   job.itemId = item.id;
   job.status = item.missing.length ? 'warn' : 'ok';
-  job.label = item.name + (item.missing.length ? ' – fehlt: ' + item.missing.join(', ') : '');
+  job.label = item.name + (item.missing.length ? ' – prüfen: ' + item.missing.join(', ') : '');
 }
 function missingOf(it){
-  return [!it.weight&&'Gewicht', it.price==null&&'Preis', !it.image&&'Bild'].filter(Boolean);
+  return [!it.weight ? 'Gewicht' : (it.weightSrc === 'shop' ? 'Gewicht (nur Shop-Angabe, evtl. Versandgewicht)' : ''), it.price==null&&'Preis', !it.image&&'Bild'].filter(Boolean);
 }
 function renderQueue(){
   const el = $('#queue');
@@ -1110,10 +1110,10 @@ function openEdit(item, isNew){
   $('#fQty').value = item.qty || 1;
   $('#fImg').value = item.image || '';
   setPrev(item.image);
-  $('#dlgNote').innerHTML = item.missing && item.missing.length ? `<span class="warn">Nicht automatisch gefunden: ${esc(item.missing.join(', '))}</span>` : '';
+  $('#dlgNote').innerHTML = item.missing && item.missing.length ? `<span class="warn">Bitte prüfen: ${esc(item.missing.join(', '))}</span>` : '';
   $('#delItemBtn').style.visibility = isNew ? 'hidden' : 'visible';
   $('#dlg').classList.add('open');
-  setTimeout(()=>$(item.missing?.includes('Gewicht') ? '#fWeight' : '#fName').focus(), 50);
+  setTimeout(()=>$(item.missing?.some(m=>m.startsWith('Gewicht')) ? '#fWeight' : '#fName').focus(), 50);
 }
 function setPrev(src){ const p = $('#fImgPrev'); p.style.visibility = src ? 'visible':'hidden'; if(src) p.src = src; }
 $('#fImg').addEventListener('input', e=>setPrev(e.target.value));
@@ -1124,7 +1124,7 @@ $('#editForm').addEventListener('submit', e=>{
   e.preventDefault();
   const it = editing.item;
   it.name = $('#fName').value.trim();
-  it.weight = num($('#fWeight').value);
+  const w = num($('#fWeight').value); if(w !== it.weight || it.weightSrc) it.weightSrc = ''; it.weight = w;
   it.price = num($('#fPrice').value);
   it.currency = $('#fCur').value;
   it.category = $('#fCat').value;
