@@ -148,6 +148,7 @@
   button.btn.sm{padding:6px 11px;font-size:13px;display:inline-flex;align-items:center;gap:6px}
   button.btn.sm svg{flex:none;color:var(--accent)}
   button.btn.sm:hover{border-color:var(--muted)}
+  #bmCopy.done{border-color:var(--accent);color:var(--accent);font-weight:600}
   .foot{margin-top:28px;display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
 </style>
 </head>
@@ -1091,7 +1092,14 @@ function renderHelp(){
     <p class="hint" style="margin:0">Schon eingerichtet und die App wurde aktualisiert? Code neu kopieren und beim Lesezeichen ersetzen.</p>`;
   const link = $('#bmLink');
   if(link){ link.href = bookmarkletHref(); link.addEventListener('click', e=>{ e.preventDefault(); $('#bmMsg').textContent = 'Nicht klicken – in die Lesezeichenleiste ziehen.'; }); }
-  $('#bmCopy').onclick = async ()=>{ try{ await navigator.clipboard.writeText(bookmarkletHref()); $('#bmMsg').textContent = '✓ Code kopiert'; }catch(e){ $('#bmMsg').textContent = 'Kopieren nicht möglich – bitte erneut versuchen.'; } };
+  $('#bmCopy').onclick = async ()=>{
+    const b = $('#bmCopy');
+    try{
+      await navigator.clipboard.writeText(bookmarkletHref());
+      b.textContent = '✓ Code kopiert'; b.classList.add('done'); $('#bmMsg').textContent = '';
+      clearTimeout(b._t); b._t = setTimeout(()=>{ b.textContent = 'Code kopieren'; b.classList.remove('done'); }, 3000);
+    }catch(e){ b.textContent = 'Nicht kopiert – nochmal'; $('#bmMsg').textContent = 'Der Browser hat das Kopieren blockiert. Bitte erneut klicken.'; }
+  };
 }
 $('#helpClose').onclick = ()=>$('#help').classList.remove('open');
 $('#help').addEventListener('click', e=>{ if(e.target.id==='help') $('#help').classList.remove('open'); });
