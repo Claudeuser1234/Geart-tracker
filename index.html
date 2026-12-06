@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gear</title>
+<script>
+  // apply theme before paint to avoid flash
+  try{ const t = (JSON.parse(localStorage.getItem('gear-app-v1'))||{}).settings?.theme; if(t && t!=='auto') document.documentElement.dataset.theme = t; }catch(e){}
+</script>
+<style>
+  :root{
+    --bg:#fafaf9; --card:#fff; --soft:#f0efed; --thumb:#f5f5f4; --line:#e7e5e4; --text:#1c1917; --muted:#78716c;
+    --accent:#3f6212; --accent-soft:#ecfccb; --danger:#b91c1c; --warn:#b45309; --shadow:0 1px 2px rgba(0,0,0,.08); --r:12px;
+    color-scheme:light;
+  }
+  :root[data-theme="dark"]{
+    --bg:#121110; --card:#1c1a19; --soft:#262422; --thumb:#2a2826; --line:#2f2c2a; --text:#f5f5f4; --muted:#a8a29e;
+    --accent:#84cc16; --accent-soft:#1a2e05; --danger:#f87171; --warn:#fbbf24; --shadow:none; color-scheme:dark;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#121110; --card:#1c1a19; --soft:#262422; --thumb:#2a2826; --line:#2f2c2a; --text:#f5f5f4; --muted:#a8a29e;
+      --accent:#84cc16; --accent-soft:#1a2e05; --danger:#f87171; --warn:#fbbf24; --shadow:none; color-scheme:dark;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:20px 16px 80px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+  h1{font-size:20px;margin:0;font-weight:650;letter-spacing:-.01em}
+  .hdr-r{display:flex;align-items:center;gap:6px}
+  nav{display:flex;gap:4px;background:var(--soft);border-radius:999px;padding:3px}
+  nav button{border:0;background:none;padding:6px 14px;border-radius:999px;font:inherit;color:var(--muted);cursor:pointer}
+  nav button.on{background:var(--card);color:var(--text);box-shadow:var(--shadow)}
+  .icon-btn{border:0;background:var(--soft);color:var(--text);width:34px;height:34px;border-radius:999px;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+  .row{display:flex;gap:8px;align-items:center}
+  input,select,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:var(--card);width:100%;min-width:0}
+  textarea{resize:none;overflow:hidden;line-height:1.4;min-height:42px}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+  button.btn{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:9px;padding:9px 14px;cursor:pointer;white-space:nowrap}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  :root[data-theme="dark"] button.primary{color:#111}
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) button.primary{color:#111} }
+  button.link{border:0;background:none;color:var(--muted);cursor:pointer;font:inherit;padding:4px 6px}
+  button.link:hover{color:var(--text)}
+  .hint{color:var(--muted);font-size:13px;margin:8px 2px 0}
+  .summary{display:flex;gap:18px;margin:18px 2px 8px;color:var(--muted);font-size:13px;flex-wrap:wrap;align-items:baseline}
+  .summary b{color:var(--text);font-size:15px;font-weight:600}
+  .summary .sp{flex:1}
+  .toggle{border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:999px;padding:3px 11px;font:inherit;font-size:13px;cursor:pointer}
+  .toggle.on{color:var(--text);border-color:var(--accent)}
+  .cat{margin-top:18px}
+  .cat h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 2px 6px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .cat h2 .dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:7px}
+  .list{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+  .item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-top:1px solid var(--line)}
+  .item:first-child{border-top:0}
+  .thumb{width:46px;height:46px;border-radius:8px;background:var(--thumb);flex:none;object-fit:contain;border:1px solid var(--line)}
+  :root:not([data-theme="dark"]) img.thumb{background:#fff}
+  .thumb.empty{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:16px;opacity:.5}
+  .info{flex:1;min-width:0}
+  .name{font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .name a{color:inherit;text-decoration:none}
+  .name a:hover{text-decoration:underline}
+  .meta{color:var(--muted);font-size:13px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .warn{color:var(--warn)}
+  .w{font-variant-numeric:tabular-nums;font-weight:600;text-align:right;min-width:64px}
+  .empty-state{text-align:center;color:var(--muted);padding:40px 10px}
+  .chk{width:20px;height:20px;accent-color:var(--accent);flex:none}
+  .item.off{opacity:.45}
+  .tag{border:1px solid var(--line);background:none;color:var(--muted);border-radius:999px;padding:0 8px;font:inherit;font-size:12px;cursor:pointer;line-height:20px}
+  .tag.on{background:var(--soft);color:var(--text);border-color:var(--muted)}
+  /* queue */
+  .queue{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;font-size:13px}
+  .queue-head{display:flex;justify-content:space-between;align-items:center;color:var(--muted);margin-bottom:6px}
+  .bar{height:4px;background:var(--soft);border-radius:4px;overflow:hidden;margin-bottom:8px}
+  .bar i{display:block;height:100%;background:var(--accent);transition:width .3s}
+  .q{display:flex;gap:8px;align-items:center;padding:3px 0;min-width:0}
+  .q .s{width:16px;flex:none;text-align:center}
+  .q .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+  .q.ok .t{color:var(--text)}
+  .spin{display:inline-block;width:11px;height:11px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-1px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  /* chart */
+  .chart{display:flex;gap:22px;align-items:center;margin-top:12px}
+  .chart svg{width:170px;height:170px;flex:none}
+  .chart svg circle.seg{transition:stroke-width .15s;cursor:default}
+  .chart svg circle.seg.hi{stroke-width:9}
+  .legend{flex:1;min-width:0;border-collapse:collapse;font-size:14px;width:100%}
+  .legend td{padding:5px 4px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+  .legend tr:last-child td{border-bottom:0}
+  .legend td.n{text-align:right;white-space:nowrap}
+  .legend tr.lh td{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em;padding-top:0}
+  .legend td.cost{color:var(--muted)}
+  .legend tr.tot td.cost{color:var(--text)}
+  .legend td.pct{color:var(--muted);text-align:right;width:44px}
+  .legend .dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:8px;vertical-align:0}
+  .legend tr.cat-row{cursor:default}
+  .legend tr.cat-row.hi td{background:var(--soft)}
+  .legend tr.tot td{font-weight:600}
+  .legend tr.sub td{color:var(--muted);font-size:13px}
+  @media(max-width:520px){ .chart{flex-direction:column;align-items:stretch}.chart svg{align-self:center} }
+  /* dialog */
+  .dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:10}
+  .dlg.open{display:flex}
+  .sheet{background:var(--card);width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:18px 16px 22px;max-height:92vh;overflow:auto}
+  @media(min-width:600px){.dlg{align-items:center}.sheet{border-radius:16px}}
+  .sheet h3{margin:0 0 12px;font-size:17px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .grid .full{grid-column:1/-1}
+  label{font-size:12px;color:var(--muted);display:block;margin:0 0 4px 2px}
+  .preview{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+  .preview img{width:84px;height:84px;object-fit:contain;border:1px solid var(--line);border-radius:10px;background:#fff}
+  .status{font-size:13px;margin-top:8px;min-height:1em;color:var(--muted)}
+  .actions{display:flex;justify-content:space-between;gap:8px;margin-top:16px}
+  .listbar{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+  .listbar select{flex:1}
+  /* currency toggle */
+  .cur-btn{width:auto;padding:0 11px;font:600 12px/1 system-ui,sans-serif;letter-spacing:.03em}
+  /* selection */
+  .item.sel{background:var(--accent-soft)}
+  .cat h2 .selcat{border:0;background:none;color:var(--muted);font:inherit;font-size:11px;text-transform:none;letter-spacing:0;cursor:pointer;padding:0 0 0 8px}
+  .cat h2 .selcat:hover{color:var(--text)}
+  .selbar{position:fixed;left:0;right:0;bottom:0;z-index:5;display:none;justify-content:center;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 20px rgba(0,0,0,.08)}
+  .selbar.open{display:flex}
+  .selbar .in{max-width:728px;width:100%;display:flex;align-items:center;gap:8px}
+  .selbar .n{flex:1;font-weight:600}
+  .x{border:0;background:none;color:var(--muted);line-height:0;cursor:pointer;padding:6px;border-radius:8px;flex:none;opacity:.7}
+  .x:hover{opacity:1}
+  #askOk.danger{background:var(--danger);border-color:var(--danger);color:#fff}
+  .x:hover{color:var(--danger);background:var(--soft)}
+  .pick{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;margin-bottom:8px}
+  .pick span{color:var(--muted);font-size:13px}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;background:var(--text);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:20;transition:.2s;display:flex;gap:12px;align-items:center;max-width:90vw}
+  .toast.show{opacity:1;transform:translateX(-50%);pointer-events:auto}
+  .toast button{border:0;background:none;color:inherit;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer;padding:0}
+  body.selecting .wrap{padding-bottom:110px}
+  /* quantity */
+  .qty{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;overflow:hidden;line-height:20px}
+  .qty button{border:0;background:none;color:var(--text);font:inherit;font-size:14px;width:24px;cursor:pointer;padding:0}
+  .qty button:hover{background:var(--soft)}
+  .qty b{min-width:22px;text-align:center;font-size:12px;font-weight:600;color:var(--text)}
+  .qn{color:var(--accent);font-weight:650}
+  .tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  button.btn.sm{padding:6px 11px;font-size:13px;display:inline-flex;align-items:center;gap:6px}
+  button.btn.sm svg{flex:none;color:var(--accent)}
+  button.btn.sm:hover{border-color:var(--muted)}
+  .foot{margin-top:28px;display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Gear</h1>
+    <div class="hdr-r">
+      <nav>
+        <button data-view="gear" class="on">Ausrüstung</button>
+        <button data-view="lists">Packlisten</button>
+      </nav>
+      <button class="icon-btn cur-btn" id="curBtn" title="Anzeigewährung">CHF</button>
+      <button class="icon-btn" id="themeBtn" title="Hell / Dunkel / Automatisch"></button>
+    </div>
+  </header>
+
+  <!-- GEAR VIEW -->
+  <section id="v-gear">
+    <form id="importForm" class="box">
+      <div class="row" style="align-items:flex-start">
+        <textarea id="urlIn" rows="1" placeholder="Produkt-Links einfügen …" autocomplete="off" spellcheck="false"></textarea>
+        <button class="btn primary" id="fetchBtn" type="submit">Hinzufügen</button>
+      </div>
+      <div class="tools">
+        <button type="button" class="btn sm" data-help><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Gear-Knopf einrichten</button>
+        <button type="button" class="btn sm" id="manualBtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Ohne Link</button>
+      </div>
+      <div class="hint">Mehrere Links auf einmal möglich – sie laden im Hintergrund. Der Gear-Knopf holt Teile auch von Amazon, AliExpress, Galaxus und anderen Shops, die den Abruf blockieren.</div>
+      <div class="queue" id="queue" hidden></div>
+    </form>
+    <div class="summary" id="gearSummary"></div>
+    <div id="gearChart"></div>
+    <div id="gearList"></div>
+  </section>
+
+  <!-- LISTS VIEW -->
+  <section id="v-lists" hidden>
+    <div class="listbar">
+      <select id="listSel"></select>
+      <button class="btn" id="newListBtn">Neue Liste</button>
+    </div>
+    <div class="row" style="justify-content:flex-end;gap:2px">
+      <button class="link" data-goselect style="color:var(--accent);margin-right:auto">+ Gear hinzufügen</button>
+      <button class="link" id="renameListBtn">Umbenennen</button>
+      <button class="link" id="delListBtn">Löschen</button>
+    </div>
+    <div class="summary" id="listSummary"></div>
+    <div id="listChart"></div>
+    <div id="listItems"></div>
+  </section>
+
+  <div class="foot">
+    <button class="link" id="exportBtn">Daten exportieren</button>
+    <button class="link" id="importBtn">Daten importieren</button>
+    <input type="file" id="importFile" accept="application/json" hidden>
+  </div>
+</div>
+
+<!-- SELECTION BAR -->
+<div class="selbar" id="selBar"><div class="in">
+  <span class="n" id="selN">0 ausgewählt</span>
+  <button class="btn" id="selCancel">Abbrechen</button>
+  <button class="btn primary" id="selAdd">Zur Packliste …</button>
+</div></div>
+
+<!-- ADD TO LIST DIALOG -->
+<div class="dlg" id="addTo">
+  <div class="sheet" style="max-width:440px">
+    <h3 id="addToTitle">Zur Packliste hinzufügen</h3>
+    <div id="addToLists"></div>
+    <form id="addToNew" class="row" style="margin-top:6px">
+      <input id="addToName" placeholder="Neue Packliste, z. B. Via Alpina">
+      <button class="btn primary" type="submit">Erstellen</button>
+    </form>
+    <div class="actions" style="justify-content:flex-end"><button type="button" class="btn" id="addToClose">Abbrechen</button></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<!-- EDIT DIALOG -->
+<div class="dlg" id="dlg">
+  <form class="sheet" id="editForm">
+    <h3 id="dlgTitle">Gear</h3>
+    <div class="preview">
+      <img id="fImgPrev" alt="" referrerpolicy="no-referrer">
+      <div style="flex:1">
+        <label>Bild-URL</label>
+        <input id="fImg" placeholder="https://…">
+      </div>
+    </div>
+    <div class="grid">
+      <div class="full"><label>Name</label><input id="fName" required></div>
+      <div><label>Gewicht (g)</label><input id="fWeight" inputmode="decimal" placeholder="z. B. 850"></div>
+      <div><label>Kategorie</label><select id="fCat"></select></div>
+      <div><label>Preis</label><input id="fPrice" inputmode="decimal"></div>
+      <div><label>Währung</label><select id="fCur"><option>CHF</option><option>EUR</option><option>USD</option><option>GBP</option></select></div>
+      <div><label>Anzahl</label><input id="fQty" type="number" min="1" step="1" inputmode="numeric" value="1"></div>
+      <div></div>
+      <div class="full"><label>Link</label><input id="fUrl" placeholder="https://…"></div>
+    </div>
+    <div class="status" id="dlgNote"></div>
+    <div class="actions">
+      <button type="button" class="link" id="delItemBtn" style="color:var(--danger)">Löschen</button>
+      <div class="row">
+        <button type="button" class="btn" id="cancelBtn">Abbrechen</button>
+        <button type="submit" class="btn primary">Speichern</button>
+      </div>
+    </div>
+  </form>
+</div>
+
+<!-- GEAR-KNOPF HELP -->
+<div class="dlg" id="help">
+  <div class="sheet" style="max-width:500px">
+    <h3>Gear-Knopf einrichten</h3>
+    <p class="hint" style="margin:0 0 12px">Ein Lesezeichen, das die Produktseite direkt in deinem Browser ausliest – für alle Shops, auch Amazon &amp; Co. Einmal einrichten, dann reicht ein Klick.</p>
+    <div id="bmMode" class="hint" style="margin:0 0 12px"></div>
+    <div id="bmSteps"></div>
+    <div class="status" id="bmMsg"></div>
+    <div class="actions" style="justify-content:flex-end"><button type="button" class="btn" id="helpClose">Schliessen</button></div>
+  </div>
+</div>
+
+<!-- SMALL PROMPT DIALOG -->
+<div class="dlg" id="ask">
+  <form class="sheet" id="askForm" style="max-width:420px">
+    <h3 id="askTitle"></h3>
+    <p class="hint" id="askMsg" style="margin:-4px 0 4px" hidden></p>
+    <input id="askInput">
+    <div class="actions" style="justify-content:flex-end">
+      <button type="button" class="btn" id="askCancel">Abbrechen</button>
+      <button type="submit" class="btn primary" id="askOk">OK</button>
+    </div>
+  </form>
+</div>
+
+<script>
+/* ================= Storage ================= */
+const KEY = 'gear-app-v1';
+const CATS = ['Rucksack','Schlafen','Unterkunft','Küche','Wasser','Kleidung','Elektronik','Hygiene & Erste Hilfe','Sonstiges'];
+const COLORS = ['#65a30d','#7c3aed','#0891b2','#ea580c','#0ea5e9','#db2777','#ca8a04','#10b981','#a8a29e'];
+let state = load();
+function load(){
+  let s = null;
+  try{ s = JSON.parse(localStorage.getItem(KEY)); }catch(e){}
+  if(!s || !s.items) s = {items:[], lists:[{id:uid(), name:'Meine Tour', entries:{}}], activeList:null};
+  s.settings ||= {theme:'auto', chart:true};
+  s.settings.currency ||= 'CHF';
+  // EUR-based exchange rates (fallback values, refreshed online)
+  s.rates ||= {date:'2026-11-13', fetched:0, r:{EUR:1, CHF:0.9266, USD:1.1052, GBP:0.83559}};
+  // migrate old list entries (1 -> {})
+  s.lists.forEach(l => { for(const k in l.entries) if(typeof l.entries[k] !== 'object') l.entries[k] = {}; });
+  return s;
+}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+function uid(){ return Math.random().toString(36).slice(2,10); }
+
+/* ================= Helpers ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function fmtW(g){
+  if(g == null || g === '' || isNaN(g)) return '–';
+  g = Number(g);
+  return g >= 1000 ? (g/1000).toFixed(2).replace('.',',') + ' kg' : Math.round(g) + ' g';
+}
+/* prices are stored in their original currency and shown converted */
+function conv(p, from){
+  if(p == null || p === '' || isNaN(p)) return null;
+  const R = state.rates.r, to = state.settings.currency;
+  const f = R[from || 'CHF'], t = R[to];
+  if(!f || !t) return Number(p);
+  return Number(p) / f * t;
+}
+function money(v){
+  if(v == null || isNaN(v)) return '';
+  return state.settings.currency + ' ' + Number(v).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, "'");
+}
+async function updateRates(force){
+  const age = Date.now() - (state.rates.fetched || 0);
+  if(!force && age < 12*3600*1000) return;
+  const sources = [
+    async()=>{ const d = await (await fetch('https://api.frankfurter.dev/v1/latest?base=EUR&symbols=CHF,USD,GBP')).json(); return {date:d.date, r:{EUR:1, ...d.rates}}; },
+    async()=>{ const d = await (await fetch('https://open.er-api.com/v6/latest/EUR')).json(); return {date:(d.time_last_update_utc||'').slice(5,16), r:{EUR:1, CHF:d.rates.CHF, USD:d.rates.USD, GBP:d.rates.GBP}}; },
+  ];
+  for(const src of sources){
+    try{ const x = await src(); if(x.r.CHF){ state.rates = {...x, fetched:Date.now()}; save(); render(); return; } }catch(e){}
+  }
+}
+function fmtP(p, cur){
+  if(p == null || p === '' || isNaN(p)) return '';
+  return (cur||'CHF') + ' ' + Number(p).toFixed(2).replace(/\.00$/,'');
+}
+function num(v){
+  if(v == null) return null;
+  if(typeof v === 'number') return isFinite(v) ? v : null;
+  let s = String(v).replace(/[’'\s]/g,'').replace(/[^\d.,-]/g,'');
+  if(!s) return null;
+  if(s.includes(',') && s.includes('.')){
+    s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g,'').replace(',','.') : s.replace(/,/g,'');
+  } else if(s.includes(',')) s = s.replace(',','.');
+  const n = parseFloat(s); return isFinite(n) ? n : null;
+}
+const catColor = c => { const i = CATS.indexOf(c); return COLORS[i >= 0 ? i : COLORS.length-1]; };
+
+/* ================= Product parsing (shared with the Gear-Knopf bookmarklet) ================= */
+function makeParser(){
+  function num(v){
+    if(v == null) return null;
+    if(typeof v === 'number') return isFinite(v) ? v : null;
+    let s = String(v).replace(/[’'\s]/g,'').replace(/[^\d.,-]/g,'');
+    if(!s) return null;
+    if(s.includes(',') && s.includes('.')){
+      s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g,'').replace(',','.') : s.replace(/,/g,'');
+    } else if(s.includes(',')) s = s.replace(',','.');
+    const n = parseFloat(s); return isFinite(n) ? n : null;
+  }
+  const UNITS = {kgm:1000, kg:1000, kilo:1000, kilogram:1000, kilograms:1000, kilogramm:1000, grm:1, g:1, gr:1, gram:1, grams:1, gramm:1, onz:28.3495, oz:28.3495, ounce:28.3495, ounces:28.3495, lbr:453.592, lb:453.592, lbs:453.592, pound:453.592, pounds:453.592};
+  function toGrams(val, unit){
+    const n = num(val); if(n == null) return null;
+    const f = UNITS[String(unit||'g').toLowerCase().replace(/\./g,'')];
+    return f ? Math.round(n*f*10)/10 : null;
+  }
+  const W_RE = /(\d+(?:[.,]\d+)?)\s*(kilogramm|kilograms?|kilo|kg|gramm|grams?|gr|g|ounces?|oz|pounds?|lbs?)(?![a-zäöü])/i;
+  const W_LABEL = /(gesamtgewicht|eigengewicht|artikelgewicht|produktgewicht|nettogewicht|minimalgewicht|mindestgewicht|gewicht|item weight|weight|poids|peso)/i;
+  const W_BAD = /(max|belast|trag|kapazit|capacity|load|benutzer|user|versand|shipping|paket|package|verpack|körper|nutz|zulad)/i;
+
+  function weightFromText(text){
+    const lines = text.split(/\n+/).map(l=>l.trim()).filter(Boolean);
+    const cands = [];
+    for(let i=0;i<lines.length;i++){
+      const l = lines[i];
+      const m = l.match(W_LABEL);
+      if(!m) continue;
+      const before = l.slice(Math.max(0, m.index-20), m.index);
+      if(W_BAD.test(before) || W_BAD.test(m[0])) continue;
+      const after = l.slice(m.index + m[0].length, m.index + m[0].length + 80);
+      let w = after.match(W_RE);
+      if(!w && i+1 < lines.length && lines[i+1].length < 40) w = lines[i+1].match(W_RE);
+      if(w){ const g = toGrams(w[1], w[2]); if(g && g > 0 && g < 30000) cands.push({g, pri: /gesamt|artikel|produkt|netto|item|minimal|mindest/i.test(m[0]) ? 1 : 0}); }
+    }
+    if(!cands.length) return null;
+    cands.sort((a,b)=>b.pri-a.pri);
+    return cands[0].g;
+  }
+  function normCur(c){
+    c = String(c||'').toUpperCase();
+    if(/CHF|FR|SFR/.test(c)) return 'CHF';
+    if(/€|EUR/.test(c)) return 'EUR';
+    if(/£|GBP/.test(c)) return 'GBP';
+    if(/\$|USD/.test(c)) return 'USD';
+    return null;
+  }
+  const AMT = "(\\d{1,5}(?:['’.,]\\d{3})*(?:[.,]\\d{1,2})?)";
+  function priceFromText(text){
+    // 1) labelled price ("Aktueller Preis 18.90", "Preis: CHF 24.90")
+    let m = text.match(new RegExp("(?:aktueller preis|unser preis|verkaufspreis|preis|price|prix)\\s*:?\\s*(CHF|Fr\\.|€|EUR|\\$|£)?\\s*" + AMT, 'i'));
+    if(m && num(m[2])) return {price:num(m[2]), currency:normCur(m[1])};
+    // 2) amount with currency
+    m = text.match(new RegExp("(CHF|Fr\\.|SFr\\.?|€|EUR|\\$|USD|£)\\s?" + AMT, 'i'));
+    if(m) return {price:num(m[2]), currency:normCur(m[1])};
+    m = text.match(new RegExp(AMT + "\\s?(CHF|€|EUR|Fr\\.)", 'i'));
+    if(m) return {price:num(m[1]), currency:normCur(m[2])};
+    return null;
+  }
+  function curFromHost(url){
+    try{ const h = new URL(url).hostname;
+      if(/\.ch$/.test(h)) return 'CHF';
+      if(/\.(de|at|fr|it|nl|es|be|fi|ie|pt|eu)$/.test(h)) return 'EUR';
+      if(/\.co\.uk$/.test(h)) return 'GBP';
+      if(/\.com$/.test(h)) return 'USD';
+    }catch(e){}
+    return null;
+  }
+  // smaller thumbnails for shops whose CDN supports it
+  function fixImg(u){ if(!u) return u; if(/contents\.mediadecathlon\.com/.test(u)) return u.split('?')[0] + '?format=auto&f=600x0'; return u; }
+  function absUrl(u, base){ try{ return new URL(u, base).href; }catch(e){ return u || ''; } }
+  function firstImg(img){
+    if(!img) return null;
+    if(Array.isArray(img)) return firstImg(img[0]);
+    if(typeof img === 'object') return img.url || img.contentUrl || null;
+    return String(img);
+  }
+  function cleanName(n, url){
+    n = String(n).replace(/\s+/g,' ').trim();
+    n = n.replace(/^(amazon\.\w+|aliexpress)\s*:\s*/i,'');
+    let host = ''; try{ host = new URL(url || location.href).hostname.replace(/^www\.|^\w\w\./,'').split('.')[0]; }catch(e){}
+    // strip a trailing " | Shop", " – Shop" or " - Shop" only if it looks like the shop name
+    const m = n.match(/^(.{4,}?)\s+[|–—-]\s+([^|–—]+)$/);
+    if(m){ const tail = m[2].toLowerCase().replace(/\s+/g,''); if(/shop|store|online|kaufen|outlet|sport|outdoor/.test(tail) || (host && tail.includes(host))) n = m[1]; }
+    n = n.replace(/\s+[|]\s+.*$/,'');
+    return n.replace(/^(kaufen|buy)\s+/i,'').slice(0,140);
+  }
+  function cleanUrl(u){
+    try{
+      const x = new URL(u);
+      if(/amazon\./.test(x.hostname)){ const a = x.pathname.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})/i); if(a) return x.origin + '/dp/' + a[1]; }
+      if(/aliexpress\./.test(x.hostname)){ const a = x.pathname.match(/\/item\/(\d+)\.html/); if(a) return 'https://aliexpress.com/item/' + a[1] + '.html'; }
+      ['utm_source','utm_medium','utm_campaign','utm_term','utm_content','gclid','gad_source','gad_campaignid','gclsrc','fbclid','ref','ref_','th','psc'].forEach(k=>x.searchParams.delete(k));
+      x.hash = '';
+      return x.href;
+    }catch(e){ return u; }
+  }
+
+  // Generic HTML parser: JSON-LD -> meta tags -> visible text
+  function parseHTML(html, pageUrl, liveDoc){
+    const doc = liveDoc || new DOMParser().parseFromString(html, 'text/html');
+    const out = {name:null, weight:null, price:null, currency:null, image:null};
+    const meta = (...names) => {
+      for(const n of names){
+        const el = doc.querySelector(`meta[property="${n}"],meta[name="${n}"],meta[itemprop="${n}"]`);
+        if(el && el.getAttribute('content')) return el.getAttribute('content').trim();
+      }
+      return null;
+    };
+    const nodes = [];
+    doc.querySelectorAll('script[type="application/ld+json"]').forEach(s=>{
+      try{
+        const walk = o => {
+          if(!o || typeof o !== 'object') return;
+          if(Array.isArray(o)) return o.forEach(walk);
+          nodes.push(o);
+          if(o['@graph']) walk(o['@graph']);
+          if(o.mainEntity) walk(o.mainEntity);
+          if(o.hasVariant) walk(o.hasVariant);
+        };
+        walk(JSON.parse(s.textContent.trim().replace(/^\s*<!--|-->\s*$/g,'')));
+      }catch(e){}
+    });
+    const isProd = n => { const t = n['@type']; return (Array.isArray(t) ? t : [t]).some(x => /Product|ProductGroup|IndividualProduct/i.test(x||'')); };
+    // a page can describe one product in several nodes (e.g. ProductGroup + Product variant):
+    // read all of them, the ones with offers first, and fill the gaps
+    const prods = nodes.filter(isProd).sort((a,b)=>(b.offers?1:0)-(a.offers?1:0));
+    for(const prod of prods){
+      out.name ||= (prod.name ? String(prod.name).trim() : null);
+      out.image ||= firstImg(prod.image);
+      const offers = prod.offers || (prod.hasVariant && [].concat(prod.hasVariant)[0]?.offers);
+      if(offers && out.price == null){
+        const o = [].concat(offers)[0] || {};
+        const p = o.price ?? o.lowPrice ?? o.priceSpecification?.price ?? [].concat(o.priceSpecification||[])[0]?.price;
+        out.price = num(p);
+        out.currency ||= normCur(o.priceCurrency || o.priceSpecification?.priceCurrency);
+      }
+      const w = prod.weight;
+      if(w && !out.weight){
+        if(typeof w === 'object') out.weight = toGrams(w.value, w.unitCode || w.unitText || 'g');
+        else { const m = String(w).match(W_RE); out.weight = m ? toGrams(m[1], m[2]) : null; }
+      }
+      if(!out.weight && Array.isArray(prod.additionalProperty)){
+        const ap = prod.additionalProperty.find(a => W_LABEL.test(a.name||'') && !W_BAD.test(a.name||''));
+        if(ap){
+          const m = String(ap.value + ' ' + (ap.unitText||ap.unitCode||'')).match(W_RE);
+          if(m) out.weight = toGrams(m[1], m[2]);
+          else if(/\(in g\)|gramm|\bg\b/i.test(ap.name)) out.weight = toGrams(ap.value, 'g');
+          else if(/\(in kg\)|\bkg\b/i.test(ap.name)) out.weight = toGrams(ap.value, 'kg');
+        }
+      }
+    }
+    out.name ||= meta('og:title','twitter:title') || doc.querySelector('[itemprop="name"]')?.textContent?.trim() || doc.querySelector('h1')?.textContent?.trim() || doc.title;
+    out.image ||= meta('og:image','og:image:url','og:image:secure_url','twitter:image') || doc.querySelector('[itemprop="image"]')?.getAttribute('src') || doc.querySelector('[itemprop="image"]')?.getAttribute('content');
+    if(!out.image && out.name){
+      const key = String(out.name).toLowerCase().slice(0,15);
+      const im = [...doc.querySelectorAll('img')].find(i => (i.getAttribute('alt')||'').toLowerCase().startsWith(key) && !/\.svg/i.test(i.getAttribute('src')||''));
+      if(im) out.image = im.getAttribute('src') || im.getAttribute('data-src');
+    }
+    if(out.price == null){
+      out.price = num(meta('product:price:amount','og:price:amount','price') || doc.querySelector('[itemprop="price"]')?.getAttribute('content') || doc.querySelector('[itemprop="price"]')?.textContent);
+      out.currency ||= normCur(meta('product:price:currency','og:price:currency','priceCurrency') || doc.querySelector('[itemprop="priceCurrency"]')?.getAttribute('content'));
+    }
+    // full text incl. collapsed/hidden sections (spec tables are often folded away)
+    const fullText = root => {
+      const c = root.cloneNode(true);
+      c.querySelectorAll('script,style,noscript,svg,template,iframe').forEach(e=>e.remove());
+      c.querySelectorAll('br,p,div,li,tr,td,th,dt,dd,h1,h2,h3,h4,h5,span,section,summary').forEach(e=>e.insertAdjacentText('afterend','\n'));
+      return c.textContent || '';
+    };
+    const clean = t => String(t||'').replace(/[ \t ‎‏]+/g,' ');
+    // live page: visible text first, then everything; fetched HTML: everything
+    const texts = liveDoc ? [clean(liveDoc.body?.innerText), clean(doc.body ? fullText(doc.body) : '')] : [clean(doc.body ? fullText(doc.body) : '')];
+    for(const text of texts){
+      if(!out.weight) out.weight = weightFromText(text);
+      if(out.price == null){ const p = priceFromText(text); if(p){ out.price = p.price; out.currency ||= p.currency; } }
+    }
+    out.currency ||= curFromHost(pageUrl);
+    if(out.image) out.image = fixImg(absUrl(out.image.trim(), pageUrl));
+    if(out.name) out.name = cleanName(out.name, pageUrl);
+    return out;
+  }
+
+  // r.jina.ai reader output (markdown)
+  function parseMarkdown(md, pageUrl){
+    const out = {name:null, weight:null, price:null, currency:null, image:null};
+    const t = md.match(/^Title:\s*(.+)$/m); if(t) out.name = cleanName(t[1], pageUrl);
+    const all = [...md.matchAll(/!\[([^\]]*)\]\((https?:[^)\s]+)/g)].map(m=>({alt:m[1].replace(/^Image \d+:\s*/,'').toLowerCase(), u:m[2]})).filter(x=>!/logo|icon|sprite|flag|badge|payment|\.svg/i.test(x.u));
+    const key = (out.name||'').toLowerCase().slice(0,15);
+    const best = (key && all.find(x=>x.alt.startsWith(key))) || all[0];
+    if(best) out.image = fixImg(best.u);
+    const body = md.replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/\|/g,'\n');
+    out.weight = weightFromText(body);
+    const p = priceFromText(body); if(p){ out.price = p.price; out.currency = p.currency; }
+    out.currency ||= curFromHost(pageUrl);
+    return out;
+  }
+
+  // Site-specific readers for the live page (used by the Gear-Knopf)
+  function parseLive(){
+    const d = document, h = location.hostname;
+    const txt = el => el ? el.textContent.replace(/\s+/g,' ').trim() : null;
+    const out = {name:null, weight:null, price:null, currency:null, image:null};
+    if(/amazon\./.test(h)){
+      out.name = txt(d.querySelector('#productTitle'));
+      const pe = d.querySelector('#corePrice_feature_div .a-offscreen, #corePriceDisplay_desktop_feature_div .a-offscreen, #apex_desktop .a-offscreen, .priceToPay .a-offscreen, #price_inside_buybox, #priceblock_ourprice');
+      const pp = pe && priceFromText(pe.textContent.replace(/ /g,' '));
+      if(pp){ out.price = pp.price; out.currency = pp.currency; }
+      else if(pe){ out.price = num(pe.textContent); }
+      const img = d.querySelector('#landingImage, #imgBlkFront, #main-image');
+      if(img){
+        let src = img.getAttribute('data-old-hires');
+        if(!src){ try{ src = Object.keys(JSON.parse(img.getAttribute('data-a-dynamic-image')||'{}'))[0]; }catch(e){} }
+        out.image = src || img.src;
+      }
+      const spec = [...d.querySelectorAll('#productDetails_techSpec_section_1 tr, #productDetails_detailBullets_sections1 tr, #productDetails_techSpec_section_2 tr, #detailBullets_feature_div li, #tech tr, #productOverview_feature_div tr')]
+        .map(r => r.innerText.replace(/[‎‏]/g,'').replace(/\s+/g,' ').trim()).join('\n');
+      out.weight = weightFromText(spec);
+    }
+    if(/aliexpress\./.test(h)){
+      out.name = txt(d.querySelector('h1[data-pl="product-title"], [class*="title--wrap"] h1, h1'));
+      const pe = d.querySelector('[class*="price--currentPriceText"], [class*="price-default--current"], .product-price-current, [class*="price--current"]');
+      const pp = pe && priceFromText(pe.textContent.replace(/ /g,' '));
+      if(pp){ out.price = pp.price; out.currency = pp.currency; }
+      const img = d.querySelector('[class*="magnifier--image"], [class*="image-view--previewBox"] img, .magnifier-image');
+      if(img) out.image = img.src;
+      const spec = [...d.querySelectorAll('[class*="specification--prop"], [class*="specification--list"] li, .product-prop')].map(e=>e.innerText.replace(/\s+/g,' ')).join('\n');
+      out.weight = weightFromText(spec);
+    }
+    const gen = parseHTML(null, location.href, d);
+    for(const k in gen) if((out[k]==null || out[k]==='') && gen[k]!=null && gen[k]!=='') out[k] = gen[k];
+    if(out.image) out.image = fixImg(absUrl(out.image, location.href));
+    if(out.name) out.name = cleanName(out.name);
+    out.url = cleanUrl(d.querySelector('link[rel="canonical"]')?.href || location.href);
+    if(/aliexpress|amazon/.test(h)) out.url = cleanUrl(location.href);
+    return out;
+  }
+
+  // Shopify shops: every variant (size, temperature, colour …) has its own price, weight and image.
+  // /products/<handle>.js returns them all; pick the selected variant.
+  function shopifyJsUrl(pageUrl){
+    try{ const u = new URL(pageUrl); const m = u.pathname.match(/^(.*\/products\/[^/]+?)(?:\.\w+)?\/?$/); return m ? u.origin + m[1] + '.js' : null; }catch(e){ return null; }
+  }
+  function applyShopify(out, prod, pageUrl, variantId, currency){
+    if(!prod || !Array.isArray(prod.variants) || !prod.variants.length) return out;
+    let vid = variantId;
+    if(!vid){ try{ vid = new URL(pageUrl).searchParams.get('variant'); }catch(e){} }
+    const v = prod.variants.find(x=>String(x.id)===String(vid)) || prod.variants.find(x=>x.available) || prod.variants[0];
+    const multi = prod.variants.length > 1;
+    const vt = v.title && !/^default title$/i.test(v.title) ? v.title : '';
+    out.name = (prod.title || out.name || '') + (vt ? ' – ' + vt : '');
+    if(v.price != null) out.price = Math.round(v.price) / 100;
+    if(currency) out.currency = currency;
+    if(v.weight > 0 && (multi || !out.weight)) out.weight = v.weight;   // grams
+    let img = (v.featured_image && v.featured_image.src) || prod.featured_image || (prod.images && prod.images[0]);
+    if(img){ if(img.startsWith('//')) img = 'https:' + img; out.image = img; }
+    try{ const u = new URL(pageUrl); u.search = ''; u.hash = ''; out.url = u.href + (multi ? '?variant=' + v.id : ''); }catch(e){}
+    out.variant = vt;
+    return out;
+  }
+  async function enrichShopify(out, pageUrl, fetchText, variantId, currency){
+    const js = shopifyJsUrl(pageUrl); if(!js) return out;
+    try{
+      const txt = await fetchText(js);
+      const prod = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
+      return applyShopify(out, prod, pageUrl, variantId, currency);
+    }catch(e){ return out; }
+  }
+
+  return {num, toGrams, weightFromText, priceFromText, parseHTML, parseMarkdown, parseLive, cleanUrl, cleanName, shopifyJsUrl, applyShopify, enrichShopify};
+}
+const P = makeParser();
+
+/* ================= Gear-Knopf (bookmarklet) ================= */
+async function bookmarkletMain(makeParser, appUrl){
+  const P = makeParser();
+  let r;
+  try{ r = P.parseLive(); }catch(e){ r = {name:document.title, url:location.href}; }
+  if(window.Shopify || /\/products\//.test(location.pathname)){
+    const vid = document.querySelector('form[action*="/cart/add"] [name="id"]')?.value;
+    const cur = window.Shopify && window.Shopify.currency && window.Shopify.currency.active;
+    r = await P.enrichShopify(r, location.href, async u => (await fetch(u)).text(), vid, cur);
+  }
+  const code = 'GEAR:' + btoa(unescape(encodeURIComponent(JSON.stringify(r))));
+  const esc = s => String(s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const w = r.weight ? (r.weight >= 1000 ? (r.weight/1000).toFixed(2)+' kg' : Math.round(r.weight)+' g') : '<span style="color:#b45309">Gewicht fehlt</span>';
+  const p = r.price != null ? (r.currency||'') + ' ' + r.price : '<span style="color:#b45309">Preis fehlt</span>';
+  const old = document.getElementById('__gearbox'); if(old) old.remove();
+  const box = document.createElement('div');
+  box.id = '__gearbox';
+  box.style.cssText = 'position:fixed;z-index:2147483647;top:16px;right:16px;width:320px;background:#fff;color:#1c1917;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.25);padding:14px;font:14px/1.4 system-ui,sans-serif';
+  const head = '<div style="display:flex;gap:10px;align-items:center">' + (r.image ? '<img src="'+esc(r.image)+'" style="width:56px;height:56px;object-fit:contain;border-radius:8px;border:1px solid #e7e5e4;background:#fff">' : '') +
+    '<div style="min-width:0"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(r.name||'?')+'</div><div style="color:#78716c;font-size:13px">'+w+' · '+p+'</div></div></div>';
+  const close = '<div style="text-align:right;margin-top:6px"><button style="border:0;background:none;color:#78716c;cursor:pointer;font:inherit">Schliessen</button></div>';
+  // 1) app is online: open (or reuse) the app tab and hand the product over directly
+  if(appUrl){
+    const win = window.open(appUrl + '#gear=' + encodeURIComponent(code), 'gearapp');
+    if(win){
+      box.innerHTML = head + '<div style="margin-top:10px;font-weight:600;color:#3f6212">✓ An die Gear-App geschickt</div>' + close;
+      document.body.appendChild(box);
+      box.querySelector('button').onclick = () => box.remove();
+      setTimeout(()=>{ if(box.isConnected) box.remove(); }, 4000);
+      return;
+    }
+  }
+  // 2) fallback (app is a local file or pop-ups are blocked): copy & paste
+  box.innerHTML = head +
+    '<div id="__gearmsg" style="margin-top:10px;font-weight:600;color:#3f6212">Wird kopiert …</div>' +
+    '<div style="color:#78716c;font-size:12px;margin-top:2px">' + (appUrl ? 'Der Browser hat das Öffnen der App blockiert. ' : '') + 'In der Gear-App ins Link-Feld einfügen (Strg+V).</div>' +
+    '<textarea readonly style="width:100%;height:46px;margin-top:8px;font:11px monospace;border:1px solid #e7e5e4;border-radius:8px;padding:6px;color:#78716c">'+code+'</textarea>' + close;
+  document.body.appendChild(box);
+  box.querySelector('button').onclick = () => box.remove();
+  const ta = box.querySelector('textarea');
+  const ok = () => { box.querySelector('#__gearmsg').textContent = '✓ Kopiert'; };
+  const fallback = () => { ta.focus(); ta.select(); try{ if(document.execCommand('copy')) return ok(); }catch(e){} box.querySelector('#__gearmsg').textContent = 'Bitte Code unten markieren und kopieren'; };
+  try{ navigator.clipboard.writeText(code).then(ok, fallback); }catch(e){ fallback(); }
+}
+// the app's own address, if it runs online (http/https); a local file cannot be opened from a web page
+const APP_URL = /^https?:$/.test(location.protocol) ? location.href.split('#')[0].split('?')[0] : null;
+function bookmarkletHref(){
+  return 'javascript:' + encodeURIComponent('(' + bookmarkletMain.toString() + ')(' + makeParser.toString() + ',' + JSON.stringify(APP_URL) + ');void 0');
+}
+function decodeGearCodes(text){
+  const out = [];
+  (text.match(/GEAR:[A-Za-z0-9+/=]+/g) || []).forEach(c => {
+    try{ out.push(JSON.parse(decodeURIComponent(escape(atob(c.slice(5)))))); }catch(e){}
+  });
+  return out;
+}
+
+/* ================= Fetching via CORS proxies ================= */
+const BLOCKED = /(^|\.)(amazon|aliexpress|temu|ebay|zalando|shein)\./i;
+const PROXIES = [
+  {name:'allorigins', url:u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u), type:'html'},
+  {name:'jina',       url:u=>'https://r.jina.ai/'+u, type:'md'},
+  {name:'codetabs',   url:u=>'https://api.codetabs.com/v1/proxy/?quest='+encodeURIComponent(u), type:'html'},
+];
+async function fetchWithTimeout(url, ms){
+  const c = new AbortController(); const t = setTimeout(()=>c.abort(), ms);
+  try{ const r = await fetch(url, {signal:c.signal}); if(!r.ok) throw new Error('HTTP '+r.status); return await r.text(); }
+  finally{ clearTimeout(t); }
+}
+function merge(a, b){ for(const k in b){ if((a[k]==null || a[k]==='') && b[k]!=null && b[k]!=='') a[k]=b[k]; } return a; }
+const complete = r => r.name && r.weight && r.price != null && r.image;
+const BOT = /access denied|just a moment|attention required|captcha|forbidden|robot|tut uns leid|sorry|verify|blocked/i;
+async function fetchProduct(url){
+  let result = {name:null, weight:null, price:null, currency:null, image:null};
+  let any = false;
+  for(const p of PROXIES){
+    try{
+      const body = await fetchWithTimeout(p.url(url), 15000);
+      if(!body || body.length < 50) continue;
+      const r = p.type === 'html' ? P.parseHTML(body, url) : P.parseMarkdown(body, url);
+      if(!r.name || BOT.test(r.name)) continue;
+      any = true;
+      merge(result, r);
+      if(p.type === 'html' && /cdn\.shopify|Shopify\.(shop|theme)|\/cdn\/shop\//.test(body)) result.shopify = true;
+      if(complete(result)) break;
+    }catch(e){}
+  }
+  // Shopify: replace generic values with the exact variant's data
+  if(P.shopifyJsUrl(url) && (result.shopify || /\/products\/.+[?&]variant=/.test(url))){
+    const viaProxy = async u => {
+      for(const p of PROXIES){
+        try{ const t = await fetchWithTimeout(p.url(u), 10000); if(t && /"variants"\s*:/.test(t)) return t; }catch(e){}
+      }
+      throw new Error('no proxy');
+    };
+    const before = result.name;
+    result = await P.enrichShopify(result, url, viaProxy, null, null);
+    if(result.name && result.name !== before) any = true;
+  }
+  delete result.shopify;
+  return any ? result : null;
+}
+
+/* ================= Import queue (background, parallel) ================= */
+const queue = [];          // {id,url,status:'wait'|'load'|'ok'|'warn'|'err'|'dup', label}
+const PARALLEL = 3;
+let active = 0;
+
+function extractUrls(text){
+  text = text.replace(/GEAR:[A-Za-z0-9+/=]+/g,' ');
+  const found = text.match(/https?:\/\/[^\s<>"']+/gi) || [];
+  if(!found.length){
+    text.split(/\s+/).forEach(t => { if(/^[\w-]+(\.[\w-]+)+\/\S*$/.test(t)) found.push('https://' + t); });
+  }
+  return [...new Set(found.map(u => P.cleanUrl(u.replace(/[),.;]+$/,''))))];
+}
+function knownUrls(){ return new Set(state.items.map(i=>i.url).concat(queue.filter(q=>q.status==='wait'||q.status==='load').map(q=>q.url))); }
+function enqueue(urls){
+  const known = knownUrls();
+  urls.forEach(url => {
+    if(known.has(url)) queue.push({id:uid(), url, status:'dup', label:'Schon vorhanden: ' + url});
+    else { queue.push({id:uid(), url, status:'wait'}); known.add(url); }
+  });
+  renderQueue(); pump();
+}
+function addFromCodes(list){
+  const known = knownUrls();
+  list.forEach(r => {
+    if(r.url && known.has(r.url)){
+      // update an existing entry with the fresh data instead of duplicating it
+      const it = state.items.find(i=>i.url===r.url);
+      if(it){ merge(it, {name:r.name, weight:r.weight, price:r.price, currency:r.currency, image:r.image}); it.missing = missingOf(it,false); queue.push({id:uid(), url:r.url, status:'ok', label:'Aktualisiert: '+it.name, itemId:it.id}); }
+      return;
+    }
+    const item = {id:uid(), url:r.url||'', name:r.name||'Unbenannt', weight:r.weight??null, price:r.price??null, currency:r.currency||'CHF', image:r.image||''};
+    item.category = guessCat(item.name);
+    item.missing = missingOf(item, false);
+    state.items.push(item);
+    queue.push({id:uid(), url:item.url, status:item.missing.length?'warn':'ok', itemId:item.id, label: item.name + (item.missing.length ? ' – fehlt: ' + item.missing.join(', ') : '')});
+  });
+  save(); render(); renderQueue();
+}
+function pump(){
+  while(active < PARALLEL){
+    const job = queue.find(q=>q.status==='wait');
+    if(!job) break;
+    active++; job.status = 'load'; renderQueue();
+    runJob(job).finally(()=>{ active--; renderQueue(); pump(); });
+  }
+}
+function shopName(url){ try{ return new URL(url).hostname.replace(/^www\./,''); }catch(e){ return url; } }
+async function runJob(job){
+  let r = null;
+  if(!BLOCKED.test(new URL(job.url).hostname)){
+    try{ r = await fetchProduct(job.url); }catch(e){}
+  }
+  if(!r){
+    job.status = 'err';
+    job.blocked = true;
+    job.label = shopName(job.url) + ' blockiert den Abruf – Seite öffnen und Gear-Knopf drücken';
+    return;
+  }
+  const item = {id:uid(), url:r.url || job.url, name:r.name||'', weight:r.weight, price:r.price, currency:r.currency||'CHF', image:r.image||''};
+  item.category = guessCat(item.name);
+  item.missing = missingOf(item, false);
+  state.items.push(item); save(); render();
+  job.itemId = item.id;
+  job.status = item.missing.length ? 'warn' : 'ok';
+  job.label = item.name + (item.missing.length ? ' – fehlt: ' + item.missing.join(', ') : '');
+}
+function missingOf(it){
+  return [!it.weight&&'Gewicht', it.price==null&&'Preis', !it.image&&'Bild'].filter(Boolean);
+}
+function renderQueue(){
+  const el = $('#queue');
+  if(!queue.length){ el.hidden = true; return; }
+  el.hidden = false;
+  const done = queue.filter(q=>!['wait','load'].includes(q.status)).length;
+  const running = done < queue.length;
+  const icon = {wait:'·', load:'<span class="spin"></span>', ok:'✓', warn:'<span class="warn">!</span>', err:'<span class="warn">✕</span>', dup:'↺'};
+  el.innerHTML = `
+    <div class="queue-head"><span>${running ? `Lade ${done} / ${queue.length} …` : `${queue.length} verarbeitet`}</span>
+      ${running ? '' : '<button type="button" class="link" id="clearQ">Ausblenden</button>'}</div>
+    <div class="bar"><i style="width:${queue.length ? done/queue.length*100 : 0}%"></i></div>
+    ${queue.map(q=>`<div class="q ${q.status}" ${q.itemId?`data-open="${q.itemId}" style="cursor:pointer"`:''}><span class="s">${icon[q.status]}</span><span class="t">${esc(q.label || q.url)}</span>${q.blocked?`<a href="${esc(q.url)}" target="_blank" rel="noopener" style="flex:none;color:var(--accent)">öffnen</a>`:''}</div>`).join('')}
+    ${queue.some(q=>q.blocked) ? `<div class="hint" style="margin-top:8px">Noch keinen Gear-Knopf? <button type="button" class="link" data-help style="padding:0;text-decoration:underline">So richtest du ihn ein</button></div>` : ''}`;
+  const c = $('#clearQ'); if(c) c.onclick = ()=>{ queue.length = 0; renderQueue(); };
+}
+
+/* ================= Chart ================= */
+// amount without currency, Swiss style: 1'234.50
+function amt(v){ if(v == null || isNaN(v)) return '–'; return Number(v).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, "'"); }
+function chartHTML(groups, extraRows){
+  const total = groups.reduce((s,g)=>s+g.w,0);
+  if(!total) return '';
+  let acc = 0;
+  const C = 100, R = 15.9155;
+  const segs = groups.filter(g=>g.w>0).map(g=>{
+    const p = g.w/total*C;
+    const s = `<circle class="seg" data-cat="${esc(g.c)}" r="${R}" cx="21" cy="21" fill="none" stroke="${catColor(g.c)}" stroke-width="7"
+      stroke-dasharray="${p} ${C-p}" stroke-dashoffset="${25-acc}"><title>${esc(g.c)}: ${fmtW(g.w)} (${Math.round(p)}%)</title></circle>`;
+    acc += p; return s;
+  }).join('');
+  const costOf = arr => { const v = (arr||[]).map(i=>{ const c = conv(i.price, i.currency); return c == null ? null : c * qOf(i); }).filter(v=>v!=null); return v.length ? v.reduce((a,b)=>a+b,0) : null; };
+  const totalCost = costOf(groups.flatMap(g=>g.items||[]));
+  const rows = groups.filter(g=>g.w>0 || costOf(g.items)).map(g=>`<tr class="cat-row" data-cat="${esc(g.c)}"><td><span class="dot" style="background:${catColor(g.c)}"></span>${esc(g.c)}</td><td class="n cost">${amt(costOf(g.items))}</td><td class="n">${fmtW(g.w)}</td><td class="pct">${Math.round(g.w/total*100)}%</td></tr>`).join('');
+  const head = `<tr class="lh"><td></td><td class="n">${state.settings.currency}</td><td class="n">Gewicht</td><td class="pct"></td></tr>`;
+  const totalRow = `<tr class="tot"><td>Gesamt</td><td class="n cost">${amt(totalCost)}</td><td class="n">${fmtW(total)}</td><td></td></tr>`;
+  return `<div class="box chart">
+    <svg viewBox="0 0 42 42" aria-label="Gewicht nach Kategorie">${segs}
+      <text x="21" y="20.5" text-anchor="middle" font-size="4.6" font-weight="650" fill="currentColor">${fmtW(total)}</text>
+      <text x="21" y="25.5" text-anchor="middle" font-size="2.6" fill="var(--muted)">gesamt</text></svg>
+    <table class="legend">${head}${rows}${totalRow}${extraRows||''}</table>
+  </div>`;
+}
+document.addEventListener('mouseover', e=>{
+  const t = e.target.closest('[data-cat]');
+  document.querySelectorAll('.hi').forEach(x=>x.classList.remove('hi'));
+  if(!t) return;
+  const box = t.closest('.chart');
+  box.querySelectorAll(`[data-cat="${CSS.escape(t.dataset.cat)}"]`).forEach(x=>x.classList.add('hi'));
+});
+
+/* ================= Rendering: gear ================= */
+function itemRow(it, opts={}){
+  const img = it.image ? `<img class="thumb" src="${esc(it.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=&quot;thumb empty&quot;>◻</div>'">` : `<div class="thumb empty">◻</div>`;
+  const q = qOf(it);
+  const name = (q > 1 && !opts.entry ? `<span class="qn">${q} × </span>` : '') + (it.url ? `<a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.name)}</a>` : esc(it.name));
+  const bits = [];
+  if(opts.entry) bits.push(`<span class="qty" title="Anzahl in dieser Packliste"><button data-qty="-1" data-id="${it.id}" aria-label="weniger">−</button><b>${q}</b><button data-qty="1" data-id="${it.id}" aria-label="mehr">+</button></span>`);
+  const cv = conv(it.price, it.currency);
+  if(cv != null){
+    const orig = (it.currency||'CHF') !== state.settings.currency ? ` title="Original: ${esc(fmtP(it.price, it.currency))}${q>1?' pro Stück':''}"` : '';
+    bits.push(`<span${orig}>${esc(money(cv*q))}</span>`);
+  }
+  if(q > 1 && it.weight) bits.push(`<span>je ${fmtW(it.weight)}</span>`);
+  if(it.missing && it.missing.length) bits.push(`<span class="warn">⚠ prüfen</span>`);
+  if(opts.entry){
+    bits.push(`<button class="tag ${opts.entry.worn?'on':''}" data-flag="worn" data-id="${it.id}">getragen</button>`);
+    bits.push(`<button class="tag ${opts.entry.cons?'on':''}" data-flag="cons" data-id="${it.id}">Verbrauch</button>`);
+  }
+  return `<div class="item ${opts.sel?'sel':''}" data-id="${it.id}" style="cursor:pointer">
+    ${opts.select ? `<input type="checkbox" class="chk" data-sel="${it.id}" ${opts.sel?'checked':''}>` : ''}
+    ${img}
+    <div class="info"><div class="name">${name}</div><div class="meta">${bits.join('') || '&nbsp;'}</div></div>
+    <div class="w">${it.weight ? fmtW(it.weight*q) : '–'}</div>
+    ${opts.remove ? `<button class="x" data-remove="${it.id}" title="Aus dieser Packliste entfernen"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>` : ''}
+    ${opts.del ? `<button class="x" data-del="${it.id}" title="Gear löschen"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>` : ''}
+  </div>`;
+}
+function groupByCat(items){
+  const g = {};
+  items.forEach(it => (g[it.category||'Sonstiges'] ||= []).push(it));
+  return CATS.filter(c=>g[c]).map(c=>[c, g[c]]).concat(Object.keys(g).filter(c=>!CATS.includes(c)).map(c=>[c,g[c]]));
+}
+// _q = quantity used for this view (Ausrüstung: default qty, Packliste: qty in that list)
+const qOf = it => Math.max(1, Math.round(Number(it._q ?? it.qty ?? 1)) || 1);
+const qtyIn = (l, it) => { const en = l.entries[it.id] || {}; return Math.max(1, Math.round(Number(en.qty ?? it.qty ?? 1)) || 1); };
+const withQ = (arr, f) => arr.map(it => ({...it, _q: f(it)}));
+const sumW = arr => arr.reduce((s,i)=>s+(Number(i.weight)||0)*qOf(i),0);
+const sumQ = arr => arr.reduce((s,i)=>s+qOf(i),0);
+function valueStr(items){
+  const vals = items.map(i=>{ const c = conv(i.price, i.currency); return c == null ? null : c * qOf(i); }).filter(v=>v!=null);
+  return vals.length ? money(vals.reduce((a,b)=>a+b,0)) : '–';
+}
+const chartToggle = () => `<span class="sp"></span><button class="toggle ${state.settings.chart?'on':''}" data-toggle-chart><svg width="12" height="12" viewBox="0 0 24 24" style="vertical-align:-1px;margin-right:4px" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9"/><path d="M12 3v9h9"/></svg>Diagramm</button>`;
+const catHead = (c, w, selAll) => `<h2><span><span class="dot" style="background:${catColor(c)}"></span>${esc(c)}${selAll ? `<button class="selcat" data-selcat="${esc(c)}">${selAll}</button>` : ''}</span><span>${fmtW(w)}</span></h2>`;
+let selectMode = false;
+const selected = new Set();
+
+function renderGear(){
+  const items = withQ(state.items, it => it.qty || 1);
+  $('#gearSummary').innerHTML = items.length
+    ? `<span><b>${sumQ(items)}</b> Teile</span><span><b>${fmtW(sumW(items))}</b> gesamt</span><span><b>${valueStr(items)}</b> Wert</span>${chartToggle()}<button class="toggle ${selectMode?'on':''}" data-select>${selectMode ? 'Fertig' : '☐ Auswählen'}</button>`
+    : '';
+  const groups = groupByCat(items);
+  $('#gearChart').innerHTML = state.settings.chart ? chartHTML(groups.map(([c,a])=>({c, w:sumW(a), items:a}))) : '';
+  if(!items.length){ $('#gearList').innerHTML = `<div class="empty-state">Noch kein Gear. Füge oben Produkt-Links ein.</div>`; return; }
+  $('#gearList').innerHTML = groups.map(([c, arr]) => {
+    const allSel = arr.every(i=>selected.has(i.id));
+    return `<div class="cat">${catHead(c, sumW(arr), selectMode ? (allSel ? 'keine' : 'alle') : '')}<div class="list">${arr.map(i=>itemRow(i, selectMode ? {select:true, sel:selected.has(i.id)} : {del:true})).join('')}</div></div>`;
+  }).join('');
+  renderSelBar();
+}
+function renderSelBar(){
+  $('#selBar').classList.toggle('open', selectMode);
+  document.body.classList.toggle('selecting', selectMode);
+  $('#selN').textContent = selected.size + ' ausgewählt';
+  $('#selAdd').disabled = !selected.size;
+}
+function setSelect(on){ selectMode = on; if(!on) selected.clear(); renderGear(); }
+
+/* ================= Rendering: lists ================= */
+function activeList(){
+  let l = state.lists.find(l=>l.id===state.activeList);
+  if(!l){ if(!state.lists.length) state.lists.push({id:uid(), name:'Meine Tour', entries:{}}); l = state.lists[0]; state.activeList = l.id; }
+  return l;
+}
+function renderLists(){
+  const l = activeList();
+  $('#listSel').innerHTML = state.lists.map(x=>`<option value="${x.id}" ${x.id===l.id?'selected':''}>${esc(x.name)}</option>`).join('');
+  const packed = withQ(state.items.filter(i=>l.entries[i.id]), it => qtyIn(l, it));
+  const total = sumW(packed);
+  const worn = sumW(packed.filter(i=>l.entries[i.id].worn));
+  const cons = sumW(packed.filter(i=>l.entries[i.id].cons && !l.entries[i.id].worn));
+  const base = total - worn - cons;
+  $('#listSummary').innerHTML = packed.length ? `<span><b>${sumQ(packed)}</b> ${sumQ(packed)===1?'Teil':'Teile'}</span><span><b>${fmtW(base)}</b> Basisgewicht</span><span><b>${valueStr(packed)}</b> Wert</span>${chartToggle()}` : '';
+  const groups = groupByCat(packed).map(([c,a])=>({c, w:sumW(a), items:a}));
+  const extra = `<tr class="sub"><td>Getragen</td><td></td><td class="n">${fmtW(worn)}</td><td></td></tr>
+    <tr class="sub"><td>Verbrauch</td><td></td><td class="n">${fmtW(cons)}</td><td></td></tr>
+    <tr class="tot"><td>Basisgewicht</td><td></td><td class="n">${fmtW(base)}</td><td></td></tr>`;
+  $('#listChart').innerHTML = state.settings.chart ? chartHTML(groups, extra) : '';
+  if(!packed.length){
+    $('#listItems').innerHTML = `<div class="empty-state">Diese Packliste ist noch leer.<br><br><button class="btn primary" data-goselect>Gear auswählen</button></div>`;
+    return;
+  }
+  $('#listItems').innerHTML = groupByCat(packed).map(([c, arr]) =>
+    `<div class="cat">${catHead(c, sumW(arr))}<div class="list">${arr.map(i=>itemRow(i,{entry:l.entries[i.id], remove:true})).join('')}</div></div>`
+  ).join('');
+}
+function render(){ renderGear(); renderLists(); }
+
+/* ================= Theme ================= */
+const THEMES = ['auto','light','dark'];
+function applyTheme(){
+  const t = state.settings.theme;
+  if(t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+  const ic = {
+    dark:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+    light:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    auto:'<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>'}[t];
+  $('#themeBtn').innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">${ic}</svg>`;
+  $('#themeBtn').title = 'Darstellung: ' + ({auto:'Automatisch', light:'Hell', dark:'Dunkel'})[t];
+}
+$('#themeBtn').onclick = ()=>{ state.settings.theme = THEMES[(THEMES.indexOf(state.settings.theme)+1)%3]; save(); applyTheme(); };
+
+/* ================= Edit dialog ================= */
+let editing = null;
+$('#fCat').innerHTML = CATS.map(c=>`<option>${c}</option>`).join('');
+function openEdit(item, isNew){
+  editing = {item, isNew};
+  $('#dlgTitle').textContent = isNew ? 'Neues Gear' : 'Gear bearbeiten';
+  $('#fName').value = item.name || '';
+  $('#fWeight').value = item.weight ?? '';
+  $('#fPrice').value = item.price ?? '';
+  $('#fCur').value = item.currency || 'CHF';
+  $('#fCat').value = item.category || guessCat(item.name);
+  $('#fUrl').value = item.url || '';
+  $('#fQty').value = item.qty || 1;
+  $('#fImg').value = item.image || '';
+  setPrev(item.image);
+  $('#dlgNote').innerHTML = item.missing && item.missing.length ? `<span class="warn">Nicht automatisch gefunden: ${esc(item.missing.join(', '))}</span>` : '';
+  $('#delItemBtn').style.visibility = isNew ? 'hidden' : 'visible';
+  $('#dlg').classList.add('open');
+  setTimeout(()=>$(item.missing?.includes('Gewicht') ? '#fWeight' : '#fName').focus(), 50);
+}
+function setPrev(src){ const p = $('#fImgPrev'); p.style.visibility = src ? 'visible':'hidden'; if(src) p.src = src; }
+$('#fImg').addEventListener('input', e=>setPrev(e.target.value));
+function closeEdit(){ $('#dlg').classList.remove('open'); editing = null; }
+$('#cancelBtn').onclick = closeEdit;
+$('#dlg').addEventListener('click', e=>{ if(e.target.id==='dlg') closeEdit(); });
+$('#editForm').addEventListener('submit', e=>{
+  e.preventDefault();
+  const it = editing.item;
+  it.name = $('#fName').value.trim();
+  it.weight = num($('#fWeight').value);
+  it.price = num($('#fPrice').value);
+  it.currency = $('#fCur').value;
+  it.category = $('#fCat').value;
+  it.url = $('#fUrl').value.trim();
+  it.qty = Math.max(1, Math.round(Number($('#fQty').value)) || 1);
+  it.image = $('#fImg').value.trim();
+  it.missing = missingOf(it, false);
+  if(editing.isNew) state.items.push(it);
+  save(); closeEdit(); render();
+});
+$('#delItemBtn').onclick = ()=>{
+  const id = editing.item.id;
+  state.items = state.items.filter(i=>i.id!==id);
+  state.lists.forEach(l=>delete l.entries[id]);
+  save(); closeEdit(); render();
+};
+function guessCat(name){
+  const n = (name||'').toLowerCase();
+  const rules = [
+    ['Rucksack', /rucksack|backpack|pack\b|daypack|liter/],
+    ['Schlafen', /schlafsack|sleeping|quilt|isomatte|matte|mat\b|pad\b|kissen|pillow|daune/],
+    ['Unterkunft', /zelt|tent|tarp|bivy|biwak|hering|stake|hängematte|x-mid|duplex|shelter/],
+    ['Küche', /kocher|stove|topf|pot\b|tasse|mug|löffel|spork|gas|feuerzeug|besteck/],
+    ['Wasser', /wasser|water|filter|flasche|bottle|trinkblase|bladder|sawyer|katadyn/],
+    ['Kleidung', /jacke|jacket|hose|pant|shirt|fleece|socke|sock|mütze|beanie|handschuh|glove|regen|schuh|shoe|boot/],
+    ['Elektronik', /powerbank|lampe|stirnlampe|headlamp|kabel|cable|ladegerät|charger|gps|uhr|watch|akku/],
+    ['Hygiene & Erste Hilfe', /erste hilfe|first aid|zahn|tooth|seife|soap|sonnencreme|sunscreen|toilet|pflaster/],
+  ];
+  for(const [c, r] of rules) if(r.test(n)) return c;
+  return 'Sonstiges';
+}
+
+/* ================= Import form ================= */
+const urlIn = $('#urlIn');
+function autoGrow(){ urlIn.style.height = 'auto'; urlIn.style.height = Math.min(urlIn.scrollHeight + 2, 220) + 'px'; }
+urlIn.addEventListener('input', autoGrow);
+urlIn.addEventListener('keydown', e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); $('#importForm').requestSubmit(); } });
+$('#importForm').addEventListener('submit', e=>{
+  e.preventDefault();
+  const text = urlIn.value;
+  const codes = decodeGearCodes(text);
+  const urls = extractUrls(text);
+  if(!codes.length && !urls.length) return;
+  urlIn.value = ''; autoGrow();
+  if(codes.length) addFromCodes(codes);
+  if(urls.length) enqueue(urls);
+});
+urlIn.addEventListener('paste', ()=>setTimeout(()=>{ if(/GEAR:/.test(urlIn.value)) $('#importForm').requestSubmit(); else autoGrow(); }, 0));
+$('#manualBtn').onclick = ()=>openEdit({id:uid(), name:'', currency:'CHF'}, true);
+
+/* ================= Gear-Knopf help (setup assistant) ================= */
+function detectBrowser(){
+  const ua = navigator.userAgent;
+  const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+  const mac = /Macintosh|Mac OS X/.test(ua) && !mobile;
+  let b = 'other';
+  if(/OPR\/|Opera/.test(ua)) b = 'opera';
+  else if(/Edg\//.test(ua)) b = 'edge';
+  else if(/Firefox\//.test(ua)) b = 'firefox';
+  else if(navigator.brave) b = 'brave';
+  else if(/Chrome\//.test(ua)) b = 'chrome';
+  else if(/Safari\//.test(ua)) b = 'safari';
+  return {b, mobile, mac};
+}
+function renderHelp(){
+  const {b, mobile, mac} = detectBrowser();
+  const K = mac ? 'Cmd' : 'Strg';
+  const names = {opera:'Opera / Opera GX', edge:'Edge', firefox:'Firefox', brave:'Brave', chrome:'Chrome', safari:'Safari', other:'deinen Browser'};
+  const bar = {
+    opera: `Oben rechts auf das Symbol mit den drei Strichen (<b>Einfache Einrichtung</b>) → bei „Darstellung“ <b>Lesezeichenleiste anzeigen</b> einschalten.`,
+    edge: `<b>${K}+Shift+B</b> drücken (Favoritenleiste).`,
+    firefox: `<b>${K}+Shift+B</b> drücken (Lesezeichen-Symbolleiste).`,
+    brave: `<b>${K}+Shift+B</b> drücken.`,
+    chrome: `<b>${K}+Shift+B</b> drücken.`,
+    safari: `Menü <b>Darstellung → Favoritenleiste einblenden</b> (${K}+Shift+B).`,
+    other: `Die Lesezeichenleiste in den Einstellungen einblenden (oft ${K}+Shift+B).`,
+  }[b];
+  const btn = `<a id="bmLink" href="#" style="display:inline-block;margin:6px 0;padding:6px 14px;border-radius:999px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600;cursor:grab">+ Gear</a>`;
+  const copy = `<button type="button" class="btn" id="bmCopy" style="margin:6px 0">Code kopieren</button>`;
+  // Opera can't take a dragged bookmarklet reliably -> copy/paste route first
+  const add = b === 'opera'
+    ? `<li>Code kopieren: ${copy}</li>
+       <li>Irgendeine Seite öffnen, <b>${K}+D</b> drücken, Name <b>+ Gear</b>, Ordner <b>Lesezeichenleiste</b> → speichern.</li>
+       <li>Rechtsklick auf <b>+ Gear</b> → <b>Bearbeiten</b> → Adresse löschen, Code einfügen (${K}+V) → speichern.<br><span class="hint">Muss mit <code>javascript:</code> beginnen – fehlt es, vorne von Hand ergänzen.</span></li>`
+    : `<li>Diesen Knopf mit der Maus in die Leiste <b>ziehen</b>:<br>${btn}<br><span class="hint">Klappt nicht? ${copy} → neues Lesezeichen anlegen und den Code als Adresse einfügen.</span></li>`;
+  const use = APP_URL
+    ? `<li>Auf einer Produktseite auf <b>+ Gear</b> klicken – das Teil landet direkt in der App.</li>`
+    : `<li>Auf einer Produktseite auf <b>+ Gear</b> klicken, dann hier ins Link-Feld einfügen (${K}+V).</li>`;
+  $('#bmMode').innerHTML = (mobile ? `<span class="warn">Auf dem Handy ist das Einrichten umständlich – am besten am Computer.</span> ` : '') +
+    `Anleitung für <b>${names[b]}</b>.` + (APP_URL ? '' : ' <span class="warn">Die App läuft als Datei: Teile werden kopiert und eingefügt. Online (z. B. GitHub Pages) kommen sie mit einem Klick direkt an.</span>');
+  $('#bmSteps').innerHTML = `<ol style="padding-left:20px;margin:0 0 6px;line-height:1.7">
+      <li>Lesezeichenleiste einblenden: ${bar}</li>
+      ${add}
+      ${use}
+    </ol>
+    <p class="hint" style="margin:0">Schon eingerichtet und die App wurde aktualisiert? Code neu kopieren und beim Lesezeichen ersetzen.</p>`;
+  const link = $('#bmLink');
+  if(link){ link.href = bookmarkletHref(); link.addEventListener('click', e=>{ e.preventDefault(); $('#bmMsg').textContent = 'Nicht klicken – in die Lesezeichenleiste ziehen.'; }); }
+  $('#bmCopy').onclick = async ()=>{ try{ await navigator.clipboard.writeText(bookmarkletHref()); $('#bmMsg').textContent = '✓ Code kopiert'; }catch(e){ $('#bmMsg').textContent = 'Kopieren nicht möglich – bitte erneut versuchen.'; } };
+}
+$('#helpClose').onclick = ()=>$('#help').classList.remove('open');
+$('#help').addEventListener('click', e=>{ if(e.target.id==='help') $('#help').classList.remove('open'); });
+
+/* ================= Clicks ================= */
+document.addEventListener('click', e=>{
+  if(e.target.closest('a')) return;
+  if(e.target.closest('[data-help]')){ $('#bmMsg').textContent=''; renderHelp(); $('#help').classList.add('open'); return; }
+  if(e.target.closest('[data-toggle-chart]')){ state.settings.chart = !state.settings.chart; save(); render(); return; }
+  const qb = e.target.closest('[data-qty]');
+  if(qb){
+    const l = activeList(); const it = state.items.find(i=>i.id===qb.dataset.id); const en = l.entries[qb.dataset.id];
+    if(it && en){ en.qty = Math.max(1, qtyIn(l, it) + Number(qb.dataset.qty)); save(); renderLists(); }
+    return;
+  }
+  const flag = e.target.closest('[data-flag]');
+  if(flag){ const l = activeList(); const en = l.entries[flag.dataset.id]; if(en){ en[flag.dataset.flag] = !en[flag.dataset.flag]; save(); renderLists(); } return; }
+  if(e.target.closest('[data-select]')){ setSelect(!selectMode); return; }
+  if(e.target.closest('[data-goselect]')){ showView('gear'); setSelect(true); window.scrollTo({top:0, behavior:'smooth'}); return; }
+  const rm = e.target.closest('[data-remove]');
+  if(rm){
+    const l = activeList(); const it = state.items.find(i=>i.id===rm.dataset.remove);
+    ask(`„${it ? it.name : 'Teil'}“ aus „${l.name}“ entfernen?`, null, 'Entfernen', ()=>{ delete l.entries[rm.dataset.remove]; save(); renderLists(); }, 'Das Teil bleibt in deiner Ausrüstung.', true);
+    return;
+  }
+  const del = e.target.closest('[data-del]');
+  if(del){
+    const it = state.items.find(i=>i.id===del.dataset.del); if(!it) return;
+    const inLists = state.lists.filter(l=>l.entries[it.id]).map(l=>`„${l.name}“`);
+    ask(`„${it.name}“ löschen?`, null, 'Löschen', ()=>{
+      state.items = state.items.filter(i=>i.id!==it.id);
+      state.lists.forEach(l=>delete l.entries[it.id]);
+      save(); render();
+    }, 'Das Teil wird endgültig aus deiner Ausrüstung gelöscht' + (inLists.length ? ' und aus ' + (inLists.length===1 ? 'der Packliste ' : 'den Packlisten ') + inLists.join(', ') + ' entfernt.' : '.'), true);
+    return;
+  }
+  const sc = e.target.closest('[data-selcat]');
+  if(sc){ const arr = state.items.filter(i=>(i.category||'Sonstiges')===sc.dataset.selcat); const all = arr.every(i=>selected.has(i.id)); arr.forEach(i=> all ? selected.delete(i.id) : selected.add(i.id)); renderGear(); return; }
+  const qo = e.target.closest('[data-open]');
+  if(qo){ const it = state.items.find(i=>i.id===qo.dataset.open); if(it) openEdit(it, false); return; }
+  const row = e.target.closest('.item');
+  if(row){
+    if(selectMode && row.closest('#gearList')){ const id = row.dataset.id; selected.has(id) ? selected.delete(id) : selected.add(id); renderGear(); return; }
+    const it = state.items.find(i=>i.id===row.dataset.id); if(it) openEdit(it, false);
+  }
+});
+function showView(v){
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on', x.dataset.view===v));
+  $('#v-gear').hidden = v!=='gear';
+  $('#v-lists').hidden = v!=='lists';
+  if(v!=='gear' && selectMode) setSelect(false);
+}
+
+/* ================= Add selection to a packlist ================= */
+let toastT;
+function toast(html){ const t = $('#toast'); t.innerHTML = html; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(()=>t.classList.remove('show'), 4000); }
+function openAddTo(){
+  $('#addToTitle').textContent = `${selected.size} ${selected.size===1?'Teil':'Teile'} zur Packliste hinzufügen`;
+  $('#addToLists').innerHTML = state.lists.map(l=>{
+    const n = Object.keys(l.entries).filter(id=>state.items.some(i=>i.id===id)).length;
+    return `<button class="btn pick" data-addto="${l.id}">${esc(l.name)}<span>${n} ${n===1?'Teil':'Teile'}</span></button>`;
+  }).join('') || '<p class="hint" style="margin:0 0 8px">Noch keine Packliste – erstelle eine neue:</p>';
+  $('#addToName').value = '';
+  $('#addTo').classList.add('open');
+}
+function addSelectedTo(l){
+  let added = 0;
+  selected.forEach(id=>{ if(!l.entries[id]){ const it = state.items.find(i=>i.id===id); l.entries[id] = {qty: (it && it.qty) || 1}; added++; } });
+  state.activeList = l.id;
+  save();
+  $('#addTo').classList.remove('open');
+  setSelect(false); renderLists();
+  toast(`${added} ${added===1?'Teil':'Teile'} zu „${esc(l.name)}“ hinzugefügt <button id="toastGo">Ansehen</button>`);
+  $('#toastGo').onclick = ()=>{ showView('lists'); $('#toast').classList.remove('show'); };
+}
+$('#selCancel').onclick = ()=>setSelect(false);
+$('#selAdd').onclick = ()=>{ if(selected.size) openAddTo(); };
+$('#addToClose').onclick = ()=>$('#addTo').classList.remove('open');
+$('#addTo').addEventListener('click', e=>{
+  if(e.target.id==='addTo') return $('#addTo').classList.remove('open');
+  const b = e.target.closest('[data-addto]'); if(b){ const l = state.lists.find(x=>x.id===b.dataset.addto); if(l) addSelectedTo(l); }
+});
+$('#addToNew').addEventListener('submit', e=>{
+  e.preventDefault();
+  const name = $('#addToName').value.trim(); if(!name) return;
+  const l = {id:uid(), name, entries:{}}; state.lists.push(l);
+  addSelectedTo(l);
+});
+
+/* ================= Currency ================= */
+function applyCur(){ $('#curBtn').textContent = state.settings.currency; $('#curBtn').title = `Alle Preise in ${state.settings.currency} (Kurs vom ${state.rates.date})`; }
+$('#curBtn').onclick = ()=>{ state.settings.currency = state.settings.currency === 'CHF' ? 'EUR' : 'CHF'; save(); applyCur(); render(); };
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showView(b.dataset.view));
+
+/* ================= Lists management ================= */
+function ask(title, value, okLabel, cb, msg, danger){
+  $('#askTitle').textContent = title; $('#askInput').value = value||''; $('#askOk').textContent = okLabel||'OK';
+  $('#askMsg').textContent = msg || ''; $('#askMsg').hidden = !msg;
+  $('#askOk').classList.toggle('danger', !!danger);
+  $('#askInput').style.display = value === null ? 'none' : '';
+  $('#ask').classList.add('open'); setTimeout(()=>$('#askInput').focus(),50);
+  $('#askForm').onsubmit = e=>{ e.preventDefault(); $('#ask').classList.remove('open'); cb($('#askInput').value.trim()); };
+}
+$('#askCancel').onclick = ()=>$('#ask').classList.remove('open');
+$('#listSel').onchange = e=>{ state.activeList = e.target.value; save(); renderLists(); };
+$('#newListBtn').onclick = ()=>ask('Neue Packliste', '', 'Erstellen', name=>{ if(!name) return; const l={id:uid(), name, entries:{}}; state.lists.push(l); state.activeList=l.id; save(); renderLists(); });
+$('#renameListBtn').onclick = ()=>{ const l = activeList(); ask('Liste umbenennen', l.name, 'Speichern', name=>{ if(name){ l.name=name; save(); renderLists(); } }); };
+$('#delListBtn').onclick = ()=>{ const l = activeList(); ask(`„${l.name}“ löschen?`, null, 'Löschen', ()=>{ state.lists = state.lists.filter(x=>x.id!==l.id); state.activeList=null; save(); renderLists(); }, 'Nur die Liste wird gelöscht, dein Gear bleibt erhalten.', true); };
+
+/* ================= Export / Import ================= */
+$('#exportBtn').onclick = ()=>{
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'gear-backup.json'; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+};
+$('#importBtn').onclick = ()=>$('#importFile').click();
+$('#importFile').onchange = async e=>{
+  const f = e.target.files[0]; if(!f) return;
+  try{ const s = JSON.parse(await f.text()); if(s.items && s.lists){ localStorage.setItem(KEY, JSON.stringify(s)); state = load(); save(); applyTheme(); applyCur(); render(); } }catch(err){}
+  e.target.value = '';
+};
+
+/* ================= Receive products from the Gear-Knopf (#gear=…) ================= */
+try{ window.name = 'gearapp'; }catch(e){}   // lets the Gear-Knopf reuse this tab
+function receiveFromHash(){
+  const h = location.hash;
+  if(!h.startsWith('#gear=')) return;
+  let text = h.slice(6); try{ text = decodeURIComponent(text); }catch(e){}
+  history.replaceState(null, '', location.pathname + location.search);
+  const codes = decodeGearCodes(text);
+  if(!codes.length) return;
+  showView('gear');
+  const before = state.items.length;
+  addFromCodes(codes);
+  const name = codes[0].name || 'Teil';
+  toast(state.items.length > before ? `„${esc(name)}“ hinzugefügt` : `„${esc(name)}“ aktualisiert`);
+}
+window.addEventListener('hashchange', receiveFromHash);
+// keep several open app tabs in sync (a tab with an old state must never overwrite newer data)
+window.addEventListener('storage', e=>{ if(e.key === KEY){ state = load(); applyTheme(); applyCur(); render(); } });
+
+applyTheme();
+applyCur();
+render();
+updateRates();
+receiveFromHash();
+</script>
+</body>
+</html>
