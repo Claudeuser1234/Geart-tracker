@@ -149,6 +149,9 @@
   button.btn.sm svg{flex:none;color:var(--accent)}
   button.btn.sm:hover{border-color:var(--muted)}
   #bmCopy.done{border-color:var(--accent);color:var(--accent);font-weight:600}
+  .catsel{width:auto;max-width:150px;flex:none;font-size:12px;padding:4px 6px;border-radius:7px;color:var(--muted);background:var(--card);cursor:pointer}
+  .catsel.unset{color:var(--warn);border-color:var(--warn)}
+  @media(max-width:560px){ .catsel{max-width:96px} .item{gap:8px} .w{min-width:52px} .name{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word} }
   .foot{margin-top:28px;display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
 </style>
 </head>
@@ -352,7 +355,10 @@ function num(v){
   } else if(s.includes(',')) s = s.replace(',','.');
   const n = parseFloat(s); return isFinite(n) ? n : null;
 }
-const catColor = c => { const i = CATS.indexOf(c); return COLORS[i >= 0 ? i : COLORS.length-1]; };
+const UNCAT = 'Ohne Kategorie';
+const catOf = it => it.category || UNCAT;
+const catColor = c => { if(c === UNCAT) return '#d6d3d1'; const i = CATS.indexOf(c); return COLORS[i >= 0 ? i : COLORS.length-1]; };
+const catOptions = cur => `<option value="" ${!cur?'selected':''}>Kategorie …</option>` + CATS.map(c=>`<option ${c===cur?'selected':''}>${c}</option>`).join('');
 
 /* ================= Product parsing (shared with the Gear-Knopf bookmarklet) ================= */
 function makeParser(){
@@ -932,6 +938,7 @@ function itemRow(it, opts={}){
     ${opts.select ? `<input type="checkbox" class="chk" data-sel="${it.id}" ${opts.sel?'checked':''}>` : ''}
     ${img}
     <div class="info"><div class="name">${name}</div><div class="meta">${bits.join('') || '&nbsp;'}</div></div>
+    ${opts.catSel ? `<select class="catsel ${it.category?'':'unset'}" data-catsel="${it.id}" title="Kategorie" aria-label="Kategorie">${catOptions(it.category)}</select>` : ''}
     <div class="w">${it.weight ? fmtW(it.weight*q) : '–'}</div>
     ${opts.remove ? `<button class="x" data-remove="${it.id}" title="Aus dieser Packliste entfernen"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>` : ''}
     ${opts.del ? `<button class="x" data-del="${it.id}" title="Gear löschen"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>` : ''}
@@ -939,8 +946,8 @@ function itemRow(it, opts={}){
 }
 function groupByCat(items){
   const g = {};
-  items.forEach(it => (g[it.category||'Sonstiges'] ||= []).push(it));
-  return CATS.filter(c=>g[c]).map(c=>[c, g[c]]).concat(Object.keys(g).filter(c=>!CATS.includes(c)).map(c=>[c,g[c]]));
+  items.forEach(it => (g[catOf(it)] ||= []).push(it));
+  return [UNCAT, ...CATS].filter(c=>g[c]).map(c=>[c, g[c]]).concat(Object.keys(g).filter(c=>c!==UNCAT && !CATS.includes(c)).map(c=>[c,g[c]]));
 }
 // _q = quantity used for this view (Ausrüstung: default qty, Packliste: qty in that list)
 const qOf = it => Math.max(1, Math.round(Number(it._q ?? it.qty ?? 1)) || 1);
@@ -967,7 +974,7 @@ function renderGear(){
   if(!items.length){ $('#gearList').innerHTML = `<div class="empty-state">Noch kein Gear. Füge oben Produkt-Links ein.</div>`; return; }
   $('#gearList').innerHTML = groups.map(([c, arr]) => {
     const allSel = arr.every(i=>selected.has(i.id));
-    return `<div class="cat">${catHead(c, sumW(arr), selectMode ? (allSel ? 'keine' : 'alle') : '')}<div class="list">${arr.map(i=>itemRow(i, selectMode ? {select:true, sel:selected.has(i.id)} : {del:true})).join('')}</div></div>`;
+    return `<div class="cat">${catHead(c, sumW(arr), selectMode ? (allSel ? 'keine' : 'alle') : '')}<div class="list">${arr.map(i=>itemRow(i, selectMode ? {select:true, sel:selected.has(i.id)} : {del:true, catSel:true})).join('')}</div></div>`;
   }).join('');
   renderSelBar();
 }
@@ -1025,7 +1032,7 @@ $('#themeBtn').onclick = ()=>{ state.settings.theme = THEMES[(THEMES.indexOf(sta
 
 /* ================= Edit dialog ================= */
 let editing = null;
-$('#fCat').innerHTML = CATS.map(c=>`<option>${c}</option>`).join('');
+$('#fCat').innerHTML = `<option value="">${UNCAT}</option>` + CATS.map(c=>`<option>${c}</option>`).join('');
 function openEdit(item, isNew){
   editing = {item, isNew};
   $('#dlgTitle').textContent = isNew ? 'Neues Gear' : 'Gear bearbeiten';
@@ -1033,7 +1040,7 @@ function openEdit(item, isNew){
   $('#fWeight').value = item.weight ?? '';
   $('#fPrice').value = item.price ?? '';
   $('#fCur').value = item.currency || 'CHF';
-  $('#fCat').value = item.category || guessCat(item.name);
+  $('#fCat').value = item.category || '';
   $('#fUrl').value = item.url || '';
   $('#fQty').value = item.qty || 1;
   $('#fImg').value = item.image || '';
@@ -1069,21 +1076,8 @@ $('#delItemBtn').onclick = ()=>{
   state.lists.forEach(l=>delete l.entries[id]);
   save(); closeEdit(); render();
 };
-function guessCat(name){
-  const n = (name||'').toLowerCase();
-  const rules = [
-    ['Rucksack', /rucksack|backpack|pack\b|daypack|liter/],
-    ['Schlafen', /schlafsack|sleeping|quilt|isomatte|matte|mat\b|pad\b|kissen|pillow|daune/],
-    ['Unterkunft', /zelt|tent|tarp|bivy|biwak|hering|stake|hängematte|x-mid|duplex|shelter/],
-    ['Küche', /kocher|stove|topf|pot\b|tasse|mug|löffel|spork|gas|feuerzeug|besteck/],
-    ['Wasser', /wasser|water|filter|flasche|bottle|trinkblase|bladder|sawyer|katadyn/],
-    ['Kleidung', /jacke|jacket|hose|pant|shirt|fleece|socke|sock|mütze|beanie|handschuh|glove|regen|schuh|shoe|boot/],
-    ['Elektronik', /powerbank|lampe|stirnlampe|headlamp|kabel|cable|ladegerät|charger|gps|uhr|watch|akku/],
-    ['Hygiene & Erste Hilfe', /erste hilfe|first aid|zahn|tooth|seife|soap|sonnencreme|sunscreen|toilet|pflaster/],
-  ];
-  for(const [c, r] of rules) if(r.test(n)) return c;
-  return 'Sonstiges';
-}
+// categories are set by hand (dropdown on each item); new items start without one
+function guessCat(){ return ''; }
 
 /* ================= Import form ================= */
 const urlIn = $('#urlIn');
@@ -1164,8 +1158,14 @@ $('#helpClose').onclick = ()=>$('#help').classList.remove('open');
 $('#help').addEventListener('click', e=>{ if(e.target.id==='help') $('#help').classList.remove('open'); });
 
 /* ================= Clicks ================= */
+document.addEventListener('change', e=>{
+  const sel = e.target.closest('[data-catsel]'); if(!sel) return;
+  const it = state.items.find(i=>i.id===sel.dataset.catsel); if(!it) return;
+  it.category = sel.value; save(); render();
+});
 document.addEventListener('click', e=>{
   if(e.target.closest('a')) return;
+  if(e.target.closest('select')) return;
   if(e.target.closest('[data-help]')){ $('#bmMsg').textContent=''; renderHelp(); $('#help').classList.add('open'); return; }
   if(e.target.closest('[data-toggle-chart]')){ state.settings.chart = !state.settings.chart; save(); render(); return; }
   const qb = e.target.closest('[data-qty]');
@@ -1196,7 +1196,7 @@ document.addEventListener('click', e=>{
     return;
   }
   const sc = e.target.closest('[data-selcat]');
-  if(sc){ const arr = state.items.filter(i=>(i.category||'Sonstiges')===sc.dataset.selcat); const all = arr.every(i=>selected.has(i.id)); arr.forEach(i=> all ? selected.delete(i.id) : selected.add(i.id)); renderGear(); return; }
+  if(sc){ const arr = state.items.filter(i=>catOf(i)===sc.dataset.selcat); const all = arr.every(i=>selected.has(i.id)); arr.forEach(i=> all ? selected.delete(i.id) : selected.add(i.id)); renderGear(); return; }
   const qo = e.target.closest('[data-open]');
   if(qo){ const it = state.items.find(i=>i.id===qo.dataset.open); if(it) openEdit(it, false); return; }
   const row = e.target.closest('.item');
