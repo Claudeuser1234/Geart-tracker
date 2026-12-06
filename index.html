@@ -683,6 +683,13 @@ const P = makeParser();
 /* ================= Gear-Knopf (bookmarklet) ================= */
 async function bookmarkletMain(makeParser, appUrl){
   const P = makeParser();
+  let pop = null;
+  if(appUrl){
+    try{
+      pop = window.open('', 'gearadd', 'popup,width=380,height=220,left=' + Math.max(0, screen.availWidth - 420) + ',top=80');
+      if(pop){ pop.document.title = 'Gear'; pop.document.body.innerHTML = '<p style="font:15px system-ui,sans-serif;padding:24px;color:#57534e">Wird zur Gear-App hinzugefügt …</p>'; }
+    }catch(e){}
+  }
   let r;
   try{ r = P.parseLive(); }catch(e){ r = {name:document.title, url:location.href}; }
   if(window.Shopify || /\/products\//.test(location.pathname)){
@@ -701,11 +708,11 @@ async function bookmarkletMain(makeParser, appUrl){
   const head = '<div style="display:flex;gap:10px;align-items:center">' + (r.image ? '<img src="'+esc(r.image)+'" style="width:56px;height:56px;object-fit:contain;border-radius:8px;border:1px solid #e7e5e4;background:#fff">' : '') +
     '<div style="min-width:0"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(r.name||'?')+'</div><div style="color:#78716c;font-size:13px">'+w+' · '+p+'</div></div></div>';
   const close = '<div style="text-align:right;margin-top:6px"><button style="border:0;background:none;color:#78716c;cursor:pointer;font:inherit">Schliessen</button></div>';
-  // 1) app is online: open (or reuse) the app tab and hand the product over directly
-  if(appUrl){
-    const win = window.open(appUrl + '#gear=' + encodeURIComponent(code), 'gearapp');
-    if(win){
-      box.innerHTML = head + '<div style="margin-top:10px;font-weight:600;color:#3f6212">✓ An die Gear-App geschickt</div>' + close;
+  // 1) app is online: the helper window saves the product and closes itself; open app tabs update on their own
+  if(appUrl && pop && !pop.closed){
+    try{ pop.location.href = appUrl + '#gear=' + encodeURIComponent(code) + '&close=1'; }catch(e){ pop = null; }
+    if(pop){
+      box.innerHTML = head + '<div style="margin-top:10px;font-weight:600;color:#3f6212">✓ In der Gear-App gespeichert</div>' + close;
       document.body.appendChild(box);
       box.querySelector('button').onclick = () => box.remove();
       setTimeout(()=>{ if(box.isConnected) box.remove(); }, 4000);
@@ -1275,11 +1282,11 @@ $('#importFile').onchange = async e=>{
 };
 
 /* ================= Receive products from the Gear-Knopf (#gear=…) ================= */
-try{ window.name = 'gearapp'; }catch(e){}   // lets the Gear-Knopf reuse this tab
 function receiveFromHash(){
   const h = location.hash;
   if(!h.startsWith('#gear=')) return;
-  let text = h.slice(6); try{ text = decodeURIComponent(text); }catch(e){}
+  const helper = /&close=1$/.test(h);
+  let text = h.slice(6).replace(/&close=1$/, ''); try{ text = decodeURIComponent(text); }catch(e){}
   history.replaceState(null, '', location.pathname + location.search);
   const codes = decodeGearCodes(text);
   if(!codes.length) return;
@@ -1287,16 +1294,29 @@ function receiveFromHash(){
   const before = state.items.length;
   addFromCodes(codes);
   const name = codes[0].name || 'Teil';
-  toast(state.items.length > before ? `„${esc(name)}“ hinzugefügt` : `„${esc(name)}“ aktualisiert`);
+  const msg = state.items.length > before ? `„${esc(name)}“ hinzugefügt` : `„${esc(name)}“ aktualisiert`;
+  if(helper){
+    // small window opened by the Gear-Knopf: confirm briefly, then close
+    document.body.innerHTML = `<div style="font:15px/1.4 system-ui,sans-serif;padding:24px"><div style="font-weight:600;color:var(--accent)">✓ ${msg}</div><div style="color:var(--muted);font-size:13px;margin-top:6px">Dieses Fenster schliesst sich gleich. <a href="${esc(location.pathname)}" style="color:inherit">App öffnen</a></div></div>`;
+    setTimeout(()=>{ try{ window.close(); }catch(e){} }, 1200);
+    return;
+  }
+  toast(msg);
 }
 window.addEventListener('hashchange', receiveFromHash);
 // keep several open app tabs in sync (a tab with an old state must never overwrite newer data)
-window.addEventListener('storage', e=>{ if(e.key === KEY){ state = load(); applyTheme(); applyCur(); render(); } });
+window.addEventListener('storage', e=>{
+  if(e.key !== KEY) return;
+  const before = new Set(state.items.map(i=>i.id));
+  state = load(); applyTheme(); applyCur(); render();
+  const added = state.items.filter(i=>!before.has(i.id));
+  if(added.length) toast(added.length === 1 ? `„${esc(added[0].name)}“ hinzugefügt` : `${added.length} Teile hinzugefügt`);
+});
 
 applyTheme();
 applyCur();
 render();
-updateRates();
+if(!/&close=1$/.test(location.hash)) updateRates();
 receiveFromHash();
 </script>
 </body>
